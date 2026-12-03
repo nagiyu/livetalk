@@ -1,0 +1,37 @@
+{
+  "name": "@nagiyu/livetalk-web",
+  "version": "0.6.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "jest",
+    "test:watch": "jest --watch",
+    "test:coverage": "jest --coverage",
+    "test:e2e": "playwright test",
+    "test:e2e:ui": "playwright test --ui",
+    "test:e2e:headed": "playwright test --headed",
+    "test:e2e:report": "playwright show-report"
+  },
+  "dependencies": {
+    "@nagiyu/aws": "^0.2.0",
+    "@nagiyu/browser": "^0.2.0",
+    "@nagiyu/common": "^0.2.0",
+    "@nagiyu/livetalk-core": "*",
+    "@nagiyu/nextjs": "^0.2.0",
+    "@nagiyu/react": "^0.2.0",
+    "@nagiyu/ui": "^0.3.0",
+    "@testing-library/jest-dom": "^6.9.1",
+    "@testing-library/react": "^16.3.2",
+    "@testing-library/user-event": "^14.6.1",
+    "jest-environment-jsdom": "^30.3.0",
+    "pixi-live2d-display-lipsyncpatch": "0.5.0-ls-8",
+    "pixi.js": "^7.4.3",
+    "react-markdown": "^10.1.0",
+    "remark-gfm": "^4.0.1"
+  }
+}
