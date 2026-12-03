@@ -45,3 +45,8 @@ next-env.d.ts
 /playwright-report/
 /playwright/.cache/
 /screenshots/
+
+# batch の依存と、ビルドとテストの成果物。batch は自分の .gitignore を持たず、上の決まりはルートの直下にしか掛からない
+/batch/node_modules/
+/batch/dist/
+/batch/coverage/
