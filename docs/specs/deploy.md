@@ -4,7 +4,7 @@ sources:
   - infra/lib/cloudfront-stack.ts
   - infra/lib/github-actions-stack.ts
   - .github/workflows/deploy.yml
-sources_hash: 32fdb11eadea542383a2c59382b75b1b271593d6ff28d14ccaf10638cf989832
+sources_hash: 7cb4b922b87f141da54be8e75d4e1049d674e368cdc15aecb5b73a1f2b1a2e22
 ---
 
 # LiveTalk のデプロイ先
@@ -65,8 +65,8 @@ DNS レコードは、環境によらず `NagiyuLiveTalkCloudFront{Env}` が自�
 
 | 項目 | 内容 |
 |---|---|
-| トリガー | 手動実行だけ (環境と、差分を見るだけ (`diff`) かデプロイまで行う (`deploy`) かを選ぶ) |
-| デプロイ先の環境 | 手動実行で選んだ環境 |
+| トリガー | develop・`integration/**`・master への push (文書・テスト・検査のワークフローなど、デプロイする資材に関わらないものだけの変更では走らない)。手動実行 (環境と、差分を見るだけ (`diff`) かデプロイまで行う (`deploy`) かを選ぶ) |
+| デプロイ先の環境 | 手動実行は選んだ環境。master への push は prod、それ以外の push は dev |
 | AWS の認証 | デプロイ先の環境と同じ名前の GitHub Environment の変数 `AWS_ROLE_ARN` のロール |
 | 並行実行 | 環境ごとに直列化する。実行中の run は止めず、待機中は最新だけ残す |
 | イメージのタグ | コミットの SHA。web と batch で同じ |

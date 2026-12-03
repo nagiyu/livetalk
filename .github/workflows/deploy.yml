@@ -1,10 +1,32 @@
 name: deploy
 
 # サービスを AWS の dev か prod へデプロイする。
+# master への push は prod へ、develop と integration/** への push は dev へデプロイする。
 # 手で起動するときは、環境と、差分を見るだけ (diff) かデプロイまで行う (deploy) かを選ぶ。
 # どちらでも、先に cdk diff で何が変わるかをログに残す。
-# nagiyu-platform のデプロイがまだ同じスタックを更新しうるので、push では走らせず、手で起動するときだけ走らせる
+# このファイル自体の変更でも走らせる。直したワークフローが動くことを、その場で確かめるため
 on:
+  push:
+    branches:
+      - develop
+      - integration/**
+      - master
+    # デプロイする資材に関わらないものだけを外す
+    paths-ignore:
+      - 'docs/**'
+      - '**/*.md'
+      # core・web・batch のテストと、その設定 (イメージには入らない)
+      - '*/tests/**'
+      - '*/playwright.config.ts'
+      - '*/jest.config.ts'
+      - '*/jest.contract.config.ts'
+      - '*/jest.setup.ts'
+      - '.github/workflows/check.yml'
+      - '.github/workflows/docs-sources.yml'
+      - '.github/workflows/npm-weekly-check.yml'
+      - '.github/pull_request_template.md'
+      - 'CODEOWNERS'
+      - '*_LICENSE'
   workflow_dispatch:
     inputs:
       environment:
@@ -105,7 +127,7 @@ jobs:
 
   infrastructure-ecr:
     needs: diff
-    if: inputs.mode == 'deploy'
+    if: github.event_name == 'push' || inputs.mode == 'deploy'
     runs-on: ubuntu-latest
     environment: ${{ needs.diff.outputs.environment }}
 
@@ -387,7 +409,7 @@ jobs:
   summary:
     needs: [diff, build, infrastructure-app, infrastructure-batch, infrastructure-cloudfront]
     # 途中で落ちても、どこまで進んだかを残す。diff だけのときは、デプロイしていないので出さない
-    if: always() && inputs.mode == 'deploy'
+    if: always() && (github.event_name == 'push' || inputs.mode == 'deploy')
     runs-on: ubuntu-latest
 
     steps:
