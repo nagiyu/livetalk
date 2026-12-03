@@ -1,5 +1,5 @@
 {
-  "name": "@nagiyu/infra-service-template",
+  "name": "@nagiyu/infra-livetalk",
   "version": "1.0.0",
   "private": true,
   "description": "AWS CDK Infrastructure of the service",
@@ -7,6 +7,8 @@
   "scripts": {
     "build": "tsc",
     "watch": "tsc -w",
+    "test": "jest",
+    "test:coverage": "jest --coverage",
     "lint": "eslint 'bin/**/*.ts' 'lib/**/*.ts'",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
@@ -30,7 +32,9 @@
     "@types/node": "^26",
     "aws-cdk": "^2.1143.0",
     "eslint": "^10.4.1",
+    "jest": "^30.3.0",
     "prettier": "^3.7.4",
+    "ts-jest": "^29.4.11",
     "ts-node": "^10.9.2",
     "typescript": "^6"
   },

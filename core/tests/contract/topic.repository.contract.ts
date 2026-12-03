@@ -120,7 +120,7 @@ export function defineTopicRepositoryContract(
 
       it('RequestText/RequestedAt は getTopic（ベーステーブル読み）では取得できるが、listTopicHeaders（GSI3 の射影）には含まれない', async () => {
         // GSI3 の nonKeyAttributes は RequestText/RequestedAt を意図的に含めていない
-        // （TopicMapper・infra/livetalk/lib/dynamodb-stack.ts のコメント参照）。
+        // （TopicMapper・infra/lib/dynamodb-stack.ts のコメント参照）。
         // Topic ヘッダ列挙はベーステーブルではなく GSI3 経由で行われるため、
         // 依頼フック（RequestText/RequestedAt）はこの経路では取得できない、という契約を検証する。
         const input = buildTopicInput({

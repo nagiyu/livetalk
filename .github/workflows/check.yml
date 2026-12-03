@@ -1,7 +1,7 @@
 name: check
 
-# develop と master に入る前に、アプリ (core・web・batch) の lint・整形・テスト・ビルドと、Docker のビルドと、E2E を確かめる。
-# infra/ は別の npm プロジェクトなので、ジョブを分けて、lint・整形・ビルドと CDK のテンプレートが合成できるかを確かめる
+# develop と master に入る前に、アプリ (core・web・batch) の lint・整形・テスト・ビルドと、契約テストと、Docker のビルドと、E2E を確かめる。
+# infra/ は別の npm プロジェクトなので、ジョブを分けて、lint・整形・テスト・ビルドと CDK のテンプレートが合成できるかを確かめる
 on:
   pull_request:
     branches: [develop, master]
@@ -52,6 +52,47 @@ jobs:
       - if: (success() || failure()) && steps.build-core.outcome == 'success'
         run: npm run build --workspace=@nagiyu/livetalk-batch
 
+  contract:
+    runs-on: ubuntu-latest
+
+    # E2E と同じ OS・Node で検査するため、共通イメージの上で動かす
+    container:
+      image: ghcr.io/nagiyu/nagiyu-platform/ci:base-v3
+
+    # コンテナのジョブでは run の既定のシェルが sh になり、bash の構文が通らない
+    defaults:
+      run:
+        shell: bash
+
+    # ジョブがコンテナで動くため、サービスコンテナとは同じネットワーク上でサービス名で届く。
+    # ホストへ公開しないので ports は指定しない
+    services:
+      dynamodb-local:
+        image: amazon/dynamodb-local
+
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm ci
+      # ドリフトガードが、infra/ の aws-cdk-lib を使うため
+      - run: npm ci
+        working-directory: infra
+      - run: npm run build --workspace=@nagiyu/livetalk-core
+
+      - name: Wait for DynamoDB Local
+        run: |
+          for i in $(seq 1 30); do
+            curl -s http://dynamodb-local:8000 >/dev/null 2>&1 && break
+            sleep 1
+          done
+
+      - name: Run contract tests
+        env:
+          DYNAMODB_ENDPOINT: http://dynamodb-local:8000
+          AWS_REGION: us-east-1
+          AWS_ACCESS_KEY_ID: test
+          AWS_SECRET_ACCESS_KEY: test
+        run: npm run test:contract --workspace=@nagiyu/livetalk-core
+
   infra:
     runs-on: ubuntu-latest
 
@@ -70,10 +111,15 @@ jobs:
       - run: npm run lint
       - if: success() || failure()
         run: npm run format:check
+      # カバレッジのしきい値 (jest.config.js) を下回ると、ここで落ちる
+      - if: success() || failure()
+        run: npm run test:coverage
       - if: success() || failure()
         run: npm run build
-      # AWS の認証なしで合成できる
+      # AWS の認証なしで合成できる。ECS のサービスのスタックは IMAGE_TAG が無いと合成できないが、合成だけで実在のイメージは参照しないため、ダミーを渡す
       - if: success() || failure()
+        env:
+          IMAGE_TAG: synth
         run: |
           npm run synth -- --context env=dev --quiet
           npm run synth -- --context env=prod --quiet

@@ -1,7 +1,7 @@
 /**
  * テーブルスキーマ ドリフトガード
  *
- * infra/livetalk/lib/dynamodb-stack.ts（本番CDKスタック）を synth し、
+ * infra/lib/dynamodb-stack.ts（本番CDKスタック）を synth し、
  * 契約テストが使用する LOCAL_TABLE_SCHEMA（helpers/dynamodb-local.ts）と
  * KeySchema・AttributeDefinitions・GlobalSecondaryIndexes（射影タイプ・NonKeyAttributes を含む）・
  * BillingMode が一致することを検証する。
@@ -17,7 +17,7 @@ import * as cdk from 'aws-cdk-lib';
 import { Template } from 'aws-cdk-lib/assertions';
 import { toComparableTableSchema, type TableSchemaLike } from '@nagiyu/aws/testing';
 import type { AttributeProjection } from '@nagiyu/aws';
-import { LiveTalkDynamoDbStack } from '../../../../../infra/livetalk/lib/dynamodb-stack';
+import { LiveTalkDynamoDbStack } from '../../../infra/lib/dynamodb-stack';
 import { LOCAL_TABLE_SCHEMA } from './helpers/dynamodb-local.js';
 import {
   PROFILE_GSI_INDEX_NAME,
