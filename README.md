@@ -8,10 +8,6 @@
 
 <!-- やり終えたら、この節は消す -->
 
-### 版を持つ場所を決める
-
-雛形は、版をルートの `package.json` の `version` で持つが、このリポジトリは、web・batch・core の `package.json` がそれぞれ版を持つ (`check.yml` の Docker のビルドも、イメージごとにそれぞれから読む)。どれで持つかを決め、`deploy.yml`・`check.yml` と「ブランチとリリース」をそれに合わせる。
-
 ### AWS と Environment
 
 ロールができるまで CI は AWS に入れないので、ロールのスタックは、最初の 1 回だけ人が画面から作る。
@@ -58,8 +54,7 @@ PR では `.github/workflows/check.yml` が検査を流す。
 
 進め方は nagiyu-platform の [ブランチの規約](https://github.com/nagiyu/nagiyu-platform/blob/develop/docs/platform/rules/branching.md) のとおり。このリポジトリで違う点だけを書く。
 
-<!-- 版を持つ package.json を書く -->
-- 版は、`package.json` の `version` で持つ。`release/vX.Y.Z` の `X.Y.Z` はこの版にそろえる
+- 版は、web と batch の `package.json` の `version` で、それぞれ持つ。`release/vX.Y.Z` の `X.Y.Z` は web の版にそろえる。デプロイで `APP_VERSION` として渡り、`/api/health` に出る版である
 - develop と `integration/**` に入ると dev へ、master に入ると prod へ、`.github/workflows/deploy.yml` がデプロイする
 
 ## ライセンス
