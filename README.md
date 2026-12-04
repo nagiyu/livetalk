@@ -4,25 +4,6 @@
 
 運用ルール・skill・agent・docs の正本は [nagiyu-platform](https://github.com/nagiyu/nagiyu-platform) にある。
 
-## 作った直後にやること
-
-<!-- やり終えたら、この節は消す -->
-
-### AWS と Environment
-
-ロールができるまで CI は AWS に入れないので、ロールのスタックは、最初の 1 回だけ人が画面から作る。
-
-1. `infra/` で、ロールのスタックのテンプレートを合成する: `IMAGE_TAG=synth npx cdk synth --context env=dev NagiyuLiveTalkGitHubActionsDev`
-2. dev のアカウントの us-east-1 で、CloudFormation の画面からスタックを作る
-    - スタック名は、合成したスタックの名前にそろえる
-    - パラメータ `BootstrapVersion` は既定のまま
-    - 「機能」で、IAM のカスタム名の承認 (`CAPABILITY_NAMED_IAM`) にチェックを入れる
-    - ロール `<リポジトリ名>-github-actions-dev` と `-pr` ができる (サービス名ではなく、リポジトリ名から作られる)
-3. Settings → Environments に `dev` を作り、変数 `AWS_ROLE_ARN` に dev のロールの ARN を置く
-4. Settings → Secrets and variables → Actions → Variables (リポジトリの変数) に、`AWS_PR_ROLE_ARN` として pr のロールの ARN を置く。PR の Docker のビルドが、public ECR へのログインに使う。PR のジョブは Environment を使わないので、Environment ではなくリポジトリの変数にする
-5. prod も、prod のアカウントで 1〜3 を同じように行う (`env=prod`、Environment `prod`)。pr のロールは dev のアカウントにだけできる
-6. Actions から `deploy` を手で起動し、`mode: diff` で、変数とロールが正しいことを確かめる
-
 ## 構成
 
 | 場所 | 中身 |
