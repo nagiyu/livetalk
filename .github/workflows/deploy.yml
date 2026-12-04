@@ -4,21 +4,23 @@ name: deploy
 # master への push は prod へ、develop と integration/** への push は dev へデプロイする。
 # 手で起動するときは、環境と、差分を見るだけ (diff) かデプロイまで行う (deploy) かを選ぶ。
 # どちらでも、先に cdk diff で何が変わるかをログに残す。
-# テンプレートが持つのは、diff と、GitHub Actions 用のロールのデプロイまで。
-# イメージのビルドと push、アプリのスタックのデプロイ、デプロイ後の確認は、アプリの置き方に依るので、サービスの側で、ロールのデプロイの後に足す。
-# このファイル自体の変更でも走らせる。直したワークフローが動くことを、その場で確かめるため。
-# テンプレートのリポジトリ (nagiyu-service-template) には、デプロイ先が無いので走らせない
+# このファイル自体の変更でも走らせる。直したワークフローが動くことを、その場で確かめるため
 on:
   push:
     branches:
       - develop
       - integration/**
       - master
-    # デプロイする資材に関わらないものだけを外す。
-    # アプリのテストとその設定は、アプリの置き方で場所が変わるので、サービスの側で足す
+    # デプロイする資材に関わらないものだけを外す
     paths-ignore:
       - 'docs/**'
       - '**/*.md'
+      # core・web・batch のテストと、その設定 (イメージには入らない)
+      - '*/tests/**'
+      - '*/playwright.config.ts'
+      - '*/jest.config.ts'
+      - '*/jest.contract.config.ts'
+      - '*/jest.setup.ts'
       - '.github/workflows/check.yml'
       - '.github/workflows/docs-sources.yml'
       - '.github/workflows/npm-weekly-check.yml'
@@ -51,9 +53,12 @@ permissions:
 env:
   AWS_REGION: us-east-1
   # スタック名の接頭辞。infra/lib/service.ts の stackPrefix と同じ値にそろえる
-  STACK_PREFIX: NagiyuServiceTemplate
+  STACK_PREFIX: NagiyuLiveTalk
   ENVIRONMENT: ${{ (github.event_name == 'workflow_dispatch' && inputs.environment || (github.ref == 'refs/heads/master' && 'prod' || 'dev')) }}
   STACK_SUFFIX: ${{ (github.event_name == 'workflow_dispatch' && inputs.environment || (github.ref == 'refs/heads/master' && 'prod' || 'dev')) == 'prod' && 'Prod' || 'Dev' }}
+  # push するタグと CDK が指すタグを同じ値にするため、全ジョブで共有する。
+  # CDK はどのスタックを扱うときもアプリ全体を合成し、ECS のサービスのスタックはタグが無いと合成できないので、diff と ECR だけの deploy にも要る
+  IMAGE_TAG: ${{ github.sha }}
 
 # 同じ環境のスタックを同時に更新しない。CDK のデプロイを途中で止めるとスタックが更新中のまま残るので、
 # 実行中の run は完走させ、待機中は最新の run だけを残す
@@ -64,8 +69,6 @@ concurrency:
 jobs:
   diff:
     runs-on: ubuntu-latest
-    # 後続のジョブはすべてこのジョブを待つので、ここで止めれば全部が止まる
-    if: github.repository != 'nagiyu/nagiyu-service-template'
     # ロール {リポジトリ名}-github-actions-{env} は、同じ名前の Environment のジョブだけが引き受けられる。
     # jobs.<id>.environment では env を読めないため、ここは同じ式を書き、後続のジョブはこのジョブの出力を使う
     environment: ${{ (github.event_name == 'workflow_dispatch' && inputs.environment || (github.ref == 'refs/heads/master' && 'prod' || 'dev')) }}
@@ -81,9 +84,15 @@ jobs:
 
     outputs:
       environment: ${{ env.ENVIRONMENT }}
+      # 版は、イメージごとに、そのワークスペースの package.json で持つ。CDK に渡す APP_VERSION は web の版
+      web-version: ${{ steps.get-version.outputs.web }}
 
     steps:
       - uses: actions/checkout@v4
+
+      - name: Get version from package.json
+        id: get-version
+        run: echo "web=$(node -p "require('./web/package.json').version")" >> "$GITHUB_OUTPUT"
 
       - run: npm ci
         working-directory: infra
@@ -95,12 +104,28 @@ jobs:
           role-to-assume: ${{ vars.AWS_ROLE_ARN }}
           aws-region: ${{ env.AWS_REGION }}
 
+      # バッチの Lambda は、シークレットの値を環境変数に持つ。デプロイと同じ値を渡さないと、差分に仮の値が出る
+      - name: Fetch secrets from Secrets Manager
+        uses: aws-actions/aws-secretsmanager-get-secrets@v2
+        with:
+          secret-ids: |
+            OPENAI_API_KEY,/nagiyu/livetalk/${{ env.ENVIRONMENT }}/openai/api-key
+            VAPID,nagiyu-livetalk-vapid-${{ env.ENVIRONMENT }}
+          parse-json-secrets: true
+
       # cdk diff は、スタックを指定しなければ全部のスタックを比べる
       - name: Diff all stacks
         working-directory: infra
-        run: npm run cdk -- diff --context env="$ENVIRONMENT"
+        env:
+          APP_VERSION: ${{ steps.get-version.outputs.web }}
+        run: |
+          npm run cdk -- diff \
+            --context env="$ENVIRONMENT" \
+            --context openAiApiKey="$OPENAI_API_KEY" \
+            --context vapidPublicKey="$VAPID_PUBLICKEY" \
+            --context vapidPrivateKey="$VAPID_PRIVATEKEY"
 
-  infrastructure-roles:
+  infrastructure-ecr:
     needs: diff
     if: github.event_name == 'push' || inputs.mode == 'deploy'
     runs-on: ubuntu-latest
@@ -125,12 +150,288 @@ jobs:
           role-to-assume: ${{ vars.AWS_ROLE_ARN }}
           aws-region: ${{ env.AWS_REGION }}
 
-      # ロールのスタックを先にデプロイする。権限を足したとき、同じ run の後続のジョブ (イメージの push など) から効かせるため
-      - name: Deploy GitHub Actions roles stack
+      # ロールのスタックを先にデプロイする。権限を足したとき、同じ run の後続のジョブ (イメージの push など) から効かせるため。
+      # イメージの push より前に要る ECR と、仮の値で作るシークレットも、ここでデプロイする
+      - name: Deploy GitHub Actions roles, ECR and Secrets stacks
         working-directory: infra
         run: |
           npm run cdk -- deploy \
             "${STACK_PREFIX}GitHubActions${STACK_SUFFIX}" \
+            "${STACK_PREFIX}Ecr${STACK_SUFFIX}" \
+            "${STACK_PREFIX}BatchEcr${STACK_SUFFIX}" \
+            "${STACK_PREFIX}Secrets${STACK_SUFFIX}" \
             --context env="$ENVIRONMENT" \
             --require-approval never
 
+  build:
+    needs: [diff, infrastructure-ecr]
+    runs-on: ubuntu-latest
+    environment: ${{ needs.diff.outputs.environment }}
+
+    container:
+      image: ghcr.io/nagiyu/nagiyu-platform/ci:base-v3
+
+    defaults:
+      run:
+        shell: bash
+
+    outputs:
+      image-uri: ${{ steps.push.outputs.image-uri }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Get ECR repository from CDK stack
+        id: ecr
+        uses: nagiyu/nagiyu-workflows/.github/actions/get-stack-output@v0.7.0
+        with:
+          stack-name: ${{ env.STACK_PREFIX }}Ecr${{ env.STACK_SUFFIX }}
+          output-key: RepositoryUri
+          region: ${{ env.AWS_REGION }}
+
+      - name: Build and push Docker image
+        id: push
+        uses: nagiyu/nagiyu-workflows/.github/actions/push-ecr-image@v0.7.0
+        with:
+          repository-uri: ${{ steps.ecr.outputs.value }}
+          dockerfile: web/Dockerfile
+          build-args: APP_VERSION=${{ needs.diff.outputs.web-version }}
+          tags: |
+            ${{ env.IMAGE_TAG }}
+
+  # バッチのイメージは、web のイメージと並行して push する。バッチのスタックだけがこれを待つ
+  build-batch:
+    needs: [diff, infrastructure-ecr]
+    runs-on: ubuntu-latest
+    environment: ${{ needs.diff.outputs.environment }}
+
+    container:
+      image: ghcr.io/nagiyu/nagiyu-platform/ci:base-v3
+
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Get ECR repository from CDK stack
+        id: ecr
+        uses: nagiyu/nagiyu-workflows/.github/actions/get-stack-output@v0.7.0
+        with:
+          stack-name: ${{ env.STACK_PREFIX }}BatchEcr${{ env.STACK_SUFFIX }}
+          output-key: RepositoryUri
+          region: ${{ env.AWS_REGION }}
+
+      - name: Build and push Docker image
+        uses: nagiyu/nagiyu-workflows/.github/actions/push-ecr-image@v0.7.0
+        with:
+          repository-uri: ${{ steps.ecr.outputs.value }}
+          dockerfile: batch/Dockerfile
+          tags: |
+            ${{ env.IMAGE_TAG }}
+
+  infrastructure-app:
+    needs: [diff, build]
+    runs-on: ubuntu-latest
+    environment: ${{ needs.diff.outputs.environment }}
+
+    container:
+      image: ghcr.io/nagiyu/nagiyu-platform/ci:base-v3
+
+    defaults:
+      run:
+        shell: bash
+
+    outputs:
+      alb-dns-name: ${{ steps.alb.outputs.dns-name }}
+
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm ci
+        working-directory: infra
+      - run: npm run build
+        working-directory: infra
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      # Web のシークレット (AUTH_SECRET・OpenAI の API キー・VAPID) は、ECS のタスクが起動のときに Secrets Manager から取り出すので、context では渡さない。
+      # アラームは ALB の SSM のパラメータを読むので、ALB と一緒にデプロイする (CDK がスタックの依存で ALB を先にする)
+      - name: Deploy DynamoDB, ALB, ECS service and alarms stacks
+        working-directory: infra
+        env:
+          # ECS のタスクの環境変数 APP_VERSION に入り、/api/health の version に出る
+          APP_VERSION: ${{ needs.diff.outputs.web-version }}
+        run: |
+          npm run cdk -- deploy \
+            "${STACK_PREFIX}DynamoDB${STACK_SUFFIX}" \
+            "${STACK_PREFIX}Alb${STACK_SUFFIX}" \
+            "${STACK_PREFIX}Service${STACK_SUFFIX}" \
+            "${STACK_PREFIX}Alarms${STACK_SUFFIX}" \
+            --context env="$ENVIRONMENT" \
+            --require-approval never
+
+      # タスク定義が変わらない run でも、新しいタスクを起動して、Secrets Manager の今の値を読ませる
+      - name: Force new ECS service deployment
+        run: |
+          aws ecs update-service \
+            --cluster "nagiyu-shared-cluster-${ENVIRONMENT}" \
+            --service "nagiyu-livetalk-service-${ENVIRONMENT}" \
+            --force-new-deployment \
+            --region "$AWS_REGION" > /dev/null
+
+      - name: Wait for ECS service to stabilize
+        run: |
+          aws ecs wait services-stable \
+            --cluster "nagiyu-shared-cluster-${ENVIRONMENT}" \
+            --services "nagiyu-livetalk-service-${ENVIRONMENT}" \
+            --region "$AWS_REGION"
+
+      - name: Get ALB DNS name
+        id: alb
+        run: |
+          dns_name=$(aws ssm get-parameter \
+            --name "/nagiyu/livetalk/${ENVIRONMENT}/alb/dns-name" \
+            --query "Parameter.Value" \
+            --output text \
+            --region "$AWS_REGION")
+          echo "dns-name=$dns_name" >> "$GITHUB_OUTPUT"
+
+      # CloudFront を更新する前に、新しいタスクが ALB の後ろで応答することを確かめる
+      - name: Health check via ALB
+        uses: nagiyu/nagiyu-workflows/.github/actions/health-check@v0.7.0
+        with:
+          base-url: http://${{ steps.alb.outputs.dns-name }}
+
+  infrastructure-batch:
+    needs: [diff, build-batch]
+    runs-on: ubuntu-latest
+    environment: ${{ needs.diff.outputs.environment }}
+
+    container:
+      image: ghcr.io/nagiyu/nagiyu-platform/ci:base-v3
+
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm ci
+        working-directory: infra
+      - run: npm run build
+        working-directory: infra
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      # バッチの Lambda は、Secrets Manager を読まず、デプロイで渡した値を環境変数に持つ
+      - name: Fetch secrets from Secrets Manager
+        uses: aws-actions/aws-secretsmanager-get-secrets@v2
+        with:
+          secret-ids: |
+            OPENAI_API_KEY,/nagiyu/livetalk/${{ env.ENVIRONMENT }}/openai/api-key
+            VAPID,nagiyu-livetalk-vapid-${{ env.ENVIRONMENT }}
+          parse-json-secrets: true
+
+      # Lambda は build-batch で push した IMAGE_TAG のイメージを指すので、イメージより先には更新しない
+      - name: Deploy batch stack
+        working-directory: infra
+        run: |
+          npm run cdk -- deploy \
+            "${STACK_PREFIX}Batch${STACK_SUFFIX}" \
+            --context env="$ENVIRONMENT" \
+            --context openAiApiKey="$OPENAI_API_KEY" \
+            --context vapidPublicKey="$VAPID_PUBLICKEY" \
+            --context vapidPrivateKey="$VAPID_PRIVATEKEY" \
+            --require-approval never
+
+  infrastructure-cloudfront:
+    needs: [diff, infrastructure-app]
+    runs-on: ubuntu-latest
+    environment: ${{ needs.diff.outputs.environment }}
+
+    container:
+      image: ghcr.io/nagiyu/nagiyu-platform/ci:base-v3
+
+    defaults:
+      run:
+        shell: bash
+
+    outputs:
+      custom-domain: ${{ steps.custom-domain.outputs.value }}
+
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm ci
+        working-directory: infra
+      - run: npm run build
+        working-directory: infra
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Deploy CloudFront stack
+        working-directory: infra
+        run: |
+          npm run cdk -- deploy \
+            "${STACK_PREFIX}CloudFront${STACK_SUFFIX}" \
+            --context env="$ENVIRONMENT" \
+            --require-approval never
+
+      - name: Get custom domain
+        id: custom-domain
+        run: |
+          value=$(aws ssm get-parameter \
+            --name "/nagiyu/livetalk/${ENVIRONMENT}/cloudfront/custom-domain" \
+            --query "Parameter.Value" \
+            --output text \
+            --region "$AWS_REGION")
+          echo "value=$value" >> "$GITHUB_OUTPUT"
+
+  summary:
+    needs: [diff, build, infrastructure-app, infrastructure-batch, infrastructure-cloudfront]
+    # 途中で落ちても、どこまで進んだかを残す。diff だけのときは、デプロイしていないので出さない
+    if: always() && (github.event_name == 'push' || inputs.mode == 'deploy')
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Write deployment summary
+        env:
+          WEB_VERSION: ${{ needs.diff.outputs.web-version }}
+          IMAGE_URI: ${{ needs.build.outputs.image-uri }}
+          ALB_DNS: ${{ needs.infrastructure-app.outputs.alb-dns-name }}
+          CUSTOM_DOMAIN: ${{ needs.infrastructure-cloudfront.outputs.custom-domain }}
+          APP_RESULT: ${{ needs.infrastructure-app.result }}
+          BATCH_RESULT: ${{ needs.infrastructure-batch.result }}
+          CLOUDFRONT_RESULT: ${{ needs.infrastructure-cloudfront.result }}
+        run: |
+          {
+            echo "## Deployment Summary"
+            echo ""
+            echo "- **Environment**: $ENVIRONMENT"
+            echo "- **Web Version**: $WEB_VERSION"
+            echo "- **Image**: \`$IMAGE_URI\`"
+            echo "- **App (DynamoDB / ALB / ECS / Alarms)**: $APP_RESULT"
+            echo "- **Batch**: $BATCH_RESULT"
+            echo "- **CloudFront**: $CLOUDFRONT_RESULT"
+            echo "- **ALB DNS**: \`$ALB_DNS\`"
+            echo "- **Custom Domain**: https://$CUSTOM_DOMAIN"
+          } >> "$GITHUB_STEP_SUMMARY"

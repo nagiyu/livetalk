@@ -1,7 +1,14 @@
 import * as cdk from 'aws-cdk-lib';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import { Construct } from 'constructs';
-import { GitHubActionsRoles, createCdkBootstrapAssumeRoleStatement } from '@nagiyu/infra-common';
+import {
+  GitHubActionsRoles,
+  SECRET_NAMES,
+  SSM_PARAMETERS,
+  createCdkBootstrapAssumeRoleStatement,
+  getEcrRepositoryArn,
+  getEcrRepositoryName,
+} from '@nagiyu/infra-common';
 import { service } from './service';
 
 /**
@@ -22,8 +29,8 @@ export interface GitHubActionsStackProps extends cdk.StackProps {
  *
  * 権限は、デプロイが実際に使う操作を、このサービスの資材に絞って付ける。
  * CDK のデプロイは bootstrap のロールを引き受けて行い、そのほかに
+ * イメージの push・シークレットとパラメータの読み取り・ECS のサービスの再デプロイ・
  * スタックの出力の読み取り・public ECR へのログインを、ロールで直接行う。
- * イメージの push など、アプリのスタックに依る権限は、サービスの側で足す。
  */
 export class GitHubActionsStack extends cdk.Stack {
   public readonly roles: GitHubActionsRoles;
@@ -42,6 +49,60 @@ export class GitHubActionsStack extends cdk.Stack {
       environment,
       policyStatements: [
         createCdkBootstrapAssumeRoleStatement(),
+        // ECR のログインのトークンは、リポジトリを絞れない
+        new iam.PolicyStatement({
+          actions: ['ecr:GetAuthorizationToken'],
+          resources: ['*'],
+        }),
+        new iam.PolicyStatement({
+          // docker push は、層を上げたあとにマニフェストを HEAD で確かめるため、BatchGetImage も要る
+          actions: [
+            'ecr:BatchCheckLayerAvailability',
+            'ecr:BatchGetImage',
+            'ecr:InitiateLayerUpload',
+            'ecr:UploadLayerPart',
+            'ecr:CompleteLayerUpload',
+            'ecr:PutImage',
+          ],
+          // web と batch のイメージを、それぞれのリポジトリに push する
+          resources: ['livetalk', 'livetalk-batch'].map((name) =>
+            getEcrRepositoryArn(
+              cdk.Aws.REGION,
+              cdk.Aws.ACCOUNT_ID,
+              getEcrRepositoryName(name, environment)
+            )
+          ),
+        }),
+        // デプロイは、OpenAI の API キーと VAPID キーを読んで、バッチのスタックの CDK の context に渡す
+        new iam.PolicyStatement({
+          actions: ['secretsmanager:GetSecretValue'],
+          // シークレットの ARN は、名前の後ろに - と 6 文字の乱数が付く
+          resources: [
+            SECRET_NAMES.LIVETALK_OPENAI_API_KEY(environment),
+            SECRET_NAMES.LIVETALK_VAPID(environment),
+          ].map(
+            (name) =>
+              `arn:${cdk.Aws.PARTITION}:secretsmanager:${cdk.Aws.REGION}:${cdk.Aws.ACCOUNT_ID}:secret:${name}-??????`
+          ),
+        }),
+        // 新しいイメージを ECS のサービスに載せるため、共通のクラスターの中の、このサービスだけを再デプロイし、安定を待つ
+        new iam.PolicyStatement({
+          actions: ['ecs:UpdateService', 'ecs:DescribeServices'],
+          resources: [
+            `arn:${cdk.Aws.PARTITION}:ecs:${cdk.Aws.REGION}:${cdk.Aws.ACCOUNT_ID}:service/nagiyu-shared-cluster-${environment}/nagiyu-livetalk-service-${environment}`,
+          ],
+        }),
+        // ヘルスチェックに使う ALB の DNS 名と、要約に出すカスタムドメインを読む。名前は / で始まる
+        new iam.PolicyStatement({
+          actions: ['ssm:GetParameter'],
+          resources: [
+            SSM_PARAMETERS.LIVETALK_ALB_DNS_NAME(environment),
+            SSM_PARAMETERS.LIVETALK_CLOUDFRONT_CUSTOM_DOMAIN(environment),
+          ].map(
+            (name) =>
+              `arn:${cdk.Aws.PARTITION}:ssm:${cdk.Aws.REGION}:${cdk.Aws.ACCOUNT_ID}:parameter${name}`
+          ),
+        }),
         new iam.PolicyStatement({
           actions: ['cloudformation:DescribeStacks'],
           resources: [
