@@ -4,7 +4,7 @@ sources:
   - infra/lib/cloudfront-stack.ts
   - infra/lib/github-actions-stack.ts
   - .github/workflows/deploy.yml
-sources_hash: 7cb4b922b87f141da54be8e75d4e1049d674e368cdc15aecb5b73a1f2b1a2e22
+sources_hash: 787e8ead99d602952e9b3f1e661d11d7a8ad8b260f5d0258e2e954b5f165ee5c
 ---
 
 # LiveTalk のデプロイ先
