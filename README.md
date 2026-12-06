@@ -12,6 +12,7 @@
 | `web/` | Next.js のアプリ (`@nagiyu/livetalk-web`)。ECS (Fargate) で VOICEVOX と同じタスクに載せ、ALB と CloudFront の後ろで動かす |
 | `batch/` | 定期バッチ (`@nagiyu/livetalk-batch`)。Lambda と EventBridge で動かす |
 | `infra/` | AWS CDK のアプリ。ルートとは別の npm プロジェクト |
+| `capture/` | 文書に載せる画面の画像を撮る仕組み。ルートとは別の npm プロジェクトで、デプロイしない |
 | `docs/` | 要件と仕様 |
 
 core・web・batch は、ルートの `package.json` の npm workspaces で並べている。
@@ -30,6 +31,30 @@ npm run test:e2e --workspace=@nagiyu/livetalk-web
 `infra/` は `infra/` の中で `npm ci` してから、各 script を使う。core の契約テスト (`npm run test:contract --workspace=@nagiyu/livetalk-core`) は、DynamoDB Local と、`infra/` の `npm ci` が要る。
 
 PR では `.github/workflows/check.yml` が検査を流す。
+
+## 画面の撮影
+
+`docs/images/screen/` の画像は、手で撮らず、`capture/` で撮る。web をビルドして起動し、インメモリの DB と差し替えた API の応答で状態を作って、スマホの幅で撮る。web を動かすため、ルートと `capture/` の両方で `npm ci` が要る。
+
+```sh
+npm ci
+npm run build --workspace=@nagiyu/livetalk-core
+cd capture
+npm ci
+npm run capture                   # 全部の画面を撮り直す
+npm run capture -- --screen home  # 画面を絞る (繰り返して複数指定できる)
+```
+
+| 環境変数 | 使いどころ |
+|---|---|
+| `CAPTURE_OUT_DIR` | 出力先を変える。撮り直して差分が出ないかを、今の画像と比べるとき |
+| `CAPTURE_BASE_URL` | web を起動せず、その URL を撮る。シナリオを試すとき |
+| `CAPTURE_CHROMIUM_PATH` | Playwright の版に合うブラウザが無い環境で、ほかの Chromium を使う |
+
+- 画面と状態は `capture/src/service.ts`、データは `capture/src/livetalk-data.ts` にある。状態を足したら、画面の仕様の「画面の見た目」にも同じ名前で足す
+- サーバーの時計を止め、Web Push の送信先を偽のサーバーに差し替えて撮る (`capture/src/livetalk-capture-preload.cjs`・`capture/src/livetalk-fake-push-server.cjs`)
+- ファイル名は `<画面>-<状態>-<端末>.png` で、画面の名前は `docs/specs/screen/` の文書の名前にそろえる
+- 同じ環境なら同じ画像になるよう、見た目を固定している。ブラウザの版やフォントが違うと、文字の幅が変わって、折り返しの位置がずれることがある。差分が出たら、画面を変えたせいか、環境のせいかを分けてから載せる
 
 ## ブランチとリリース
 
