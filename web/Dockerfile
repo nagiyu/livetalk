@@ -10,7 +10,7 @@ ARG APP_VERSION=1.0.0
 ENV APP_VERSION=${APP_VERSION}
 
 # ルートの package.json と、このサービスのワークスペースをコピー
-COPY package*.json ./
+COPY package*.json .npmrc ./
 COPY core ./core/
 COPY web ./web/
 COPY batch ./batch/
