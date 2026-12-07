@@ -1,8 +1,7 @@
-const cdk = require('aws-cdk-lib');
-const { Template, Match } = require('aws-cdk-lib/assertions');
-
-require('ts-node/register/transpile-only');
-const { LiveTalkBatchStack } = require('../../lib/batch-stack');
+import * as cdk from 'aws-cdk-lib';
+import { Template, Match } from 'aws-cdk-lib/assertions';
+import type { Environment } from '@nagiyu/infra-common';
+import { LiveTalkBatchStack, type LiveTalkBatchStackProps } from '../../lib/batch-stack';
 
 // コンテナイメージを使うスタックは IMAGE_TAG が無いと合成できないため、テストごとにダミーを渡す
 const originalImageTag = process.env.IMAGE_TAG;
@@ -21,7 +20,10 @@ afterEach(() => {
 
 const STACK_ENV = { account: '000000000000', region: 'us-east-1' };
 
-const synth = (environment = 'dev', overrides = {}) => {
+const synth = (
+  environment: Environment = 'dev',
+  overrides: Partial<LiveTalkBatchStackProps> = {}
+) => {
   const app = new cdk.App();
   const stack = new LiveTalkBatchStack(app, `TestLiveTalkBatch${environment}`, {
     environment,

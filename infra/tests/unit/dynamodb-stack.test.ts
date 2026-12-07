@@ -1,12 +1,11 @@
-const cdk = require('aws-cdk-lib');
-const { Template, Match } = require('aws-cdk-lib/assertions');
-
-require('ts-node/register/transpile-only');
-const { LiveTalkDynamoDbStack } = require('../../lib/dynamodb-stack');
+import * as cdk from 'aws-cdk-lib';
+import { Template, Match } from 'aws-cdk-lib/assertions';
+import type { Environment } from '@nagiyu/infra-common';
+import { LiveTalkDynamoDbStack } from '../../lib/dynamodb-stack';
 
 const STACK_ENV = { account: '000000000000', region: 'us-east-1' };
 
-const synth = (environment) => {
+const synth = (environment: Environment) => {
   const app = new cdk.App();
   const stack = new LiveTalkDynamoDbStack(app, `TestLiveTalkDynamoDB${environment}`, {
     environment,
@@ -144,7 +143,7 @@ describe('LiveTalkDynamoDbStack', () => {
     const template = synth('dev');
     const tables = template.findResources('AWS::DynamoDB::Table');
     const indexNames = Object.values(tables).flatMap((t) =>
-      (t.Properties.GlobalSecondaryIndexes ?? []).map((g) => g.IndexName)
+      (t.Properties.GlobalSecondaryIndexes ?? []).map((g: { IndexName: string }) => g.IndexName)
     );
     expect(indexNames).not.toContain('GSI4');
   });

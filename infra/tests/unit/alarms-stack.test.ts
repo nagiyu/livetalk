@@ -1,12 +1,11 @@
-const cdk = require('aws-cdk-lib');
-const { Template, Match } = require('aws-cdk-lib/assertions');
-
-require('ts-node/register/transpile-only');
-const { LiveTalkAlarmsStack } = require('../../lib/alarms-stack');
+import * as cdk from 'aws-cdk-lib';
+import { Template, Match } from 'aws-cdk-lib/assertions';
+import type { Environment } from '@nagiyu/infra-common';
+import { LiveTalkAlarmsStack } from '../../lib/alarms-stack';
 
 const STACK_ENV = { account: '000000000000', region: 'us-east-1' };
 
-const synth = (environment = 'dev') => {
+const synth = (environment: Environment = 'dev') => {
   const app = new cdk.App();
   const stack = new LiveTalkAlarmsStack(app, `TestLiveTalkAlarms${environment}`, {
     environment,
