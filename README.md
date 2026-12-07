@@ -14,6 +14,7 @@
 | `infra/` | AWS CDK のアプリ。ルートとは別の npm プロジェクト |
 | `capture/` | 文書に載せる画面の画像を撮る仕組み。ルートとは別の npm プロジェクトで、デプロイしない |
 | `docs/` | 要件と仕様 |
+| `.claude/skills/` | Claude のスキル。`exploratory-test` は探索的テストの、リブトークに固有の部分 (起動の手順と勘所) |
 
 core・web・batch は、ルートの `package.json` の npm workspaces で並べている。
 
