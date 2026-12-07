@@ -28,7 +28,7 @@ description: リブトークの探索的テストの、サービスに固有の�
 
 偽のサーバーは要らない。DB はインメモリに差し替える。
 
-- 起動時の環境変数に `TZ=Asia/Tokyo` を足す。本番の ECS は `TZ=Asia/Tokyo` で動いていて、ローカルは UTC のままだと、生活サイクルの時間帯が UTC で判定される。
+- 起動時の環境変数に `TZ=Asia/Tokyo` を足し、本番の ECS とそろえる。生活サイクルなどの時刻の判定は、コードが日本時間を明示して求めるので、`TZ` には頼らない。
 - `.env.test` に足す: `USE_IN_MEMORY_DB=true`、`VOICEVOX_URL=http://127.0.0.1:59999` (実在しない宛先にして外に出ないようにする)。OpenAI のキーは無いので、チャットの実 API は常にエラーになる。
 
 ## 勘所
@@ -40,6 +40,15 @@ description: リブトークの探索的テストの、サービスに固有の�
 - 失敗した chat も、レートリミット (1 分 10 回) を消費する。画面の確認はモックで行う。
 - `DELETE /api/memory/:id` は、OpenAI のキーが無いと 500 になる。削除の画面は `**/api/memory/*` のモックで確かめる。
 - 同意モーダルのチェックボックスは `data-testid` が効かない。`getByRole('checkbox').nth(i)` で取る。
+- 同じ `web/` では、`next dev` は 1 つしか起動できない (Next.js が `.next/dev/lock` を取る)。探索担当を複数体で回すときは、担当ごとに作業ディレクトリへ `core`・`web`・`batch` を複製し (`node_modules` は `cp -al` でハードリンクにする)、そこで起動する。
+- `next dev` は StrictMode なので、画面を開いたときの GET が 2 回ずつ飛ぶ。`/api/consent` などのモックを呼ばれた回数で分けると、2 回目で食い違う。送信の有無などの状態で分ける。
+- Playwright で `/_next/hmr` の WebSocket を塞ぐと、画面が hydrate せず、API が呼ばれない。HMR は塞がない。
+- Live2D の `/assets/cubism-core/live2dcubismcore.min.js` は 404 で、console.error に `Event` が出る。`**/assets/cubism-core/**` を空の JS で返すと消える。
+- キャラは `localStorage['livetalk:selectedCharacterId']` に JSON の文字列 (`'"ageha"'`) で入れると選べる。ホーム画面追加の案内は `localStorage['livetalk-install-snoozed-at']` に `Date.now()` を入れると出ない。
+- 第一声は `/api/push/first-word*` (キャラごと)、`/api/push/consumed`、`/api/push/pending` (配列) をモックして作る。
+- AudioContext は `addInitScript` でサブクラスに差し替えてインスタンスを集めると、`suspend()` などを操作できる。音声つきの応答は、自作の短い WAV を base64 にして `sentence` で返せば再生できる。
+- `OPENAI_API_KEY` にダミーを入れると、LLM を呼ばない経路 (存在しない記憶の削除など) を確かめられる。`ERROR_EVENTS_TABLE_NAME` にダミーを入れると、エラーの報告の保存の失敗がサーバーのログに出る。どちらもインメモリの DB では外へ出ない。
+- `/api/push/test` は、購読が 0 件なら外へ送らない。購読を作ると、Push のサービスへ実際に送ってしまうので、購読の登録とテスト通知を組み合わせない。
 
 ### 勘所の足し方
 
