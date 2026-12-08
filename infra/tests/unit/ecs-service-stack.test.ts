@@ -1,8 +1,10 @@
-const cdk = require('aws-cdk-lib');
-const { Template, Match } = require('aws-cdk-lib/assertions');
-
-require('ts-node/register/transpile-only');
-const { LiveTalkEcsServiceStack } = require('../../lib/ecs-service-stack');
+import * as cdk from 'aws-cdk-lib';
+import { Template, Match } from 'aws-cdk-lib/assertions';
+import type { Environment } from '@nagiyu/infra-common';
+import {
+  LiveTalkEcsServiceStack,
+  type LiveTalkEcsServiceStackProps,
+} from '../../lib/ecs-service-stack';
 
 // コンテナイメージを使うスタックは IMAGE_TAG が無いと合成できないため、テストごとにダミーを渡す
 const originalImageTag = process.env.IMAGE_TAG;
@@ -21,7 +23,17 @@ afterEach(() => {
 
 const STACK_ENV = { account: '000000000000', region: 'us-east-1' };
 
-const synth = (environment, props = {}) => {
+interface PolicyStatement {
+  Effect: string;
+  Action: string | string[];
+}
+
+interface ContainerDefinition {
+  Name: string;
+  Environment?: { Name: string }[];
+}
+
+const synth = (environment: Environment, props: Partial<LiveTalkEcsServiceStackProps> = {}) => {
   const app = new cdk.App();
   const stack = new LiveTalkEcsServiceStack(app, `TestLiveTalkService${environment}`, {
     environment,
@@ -238,20 +250,20 @@ describe('LiveTalkEcsServiceStack', () => {
     const taskRolePolicy = Object.values(policies).find((p) => {
       const statements = p.Properties?.PolicyDocument?.Statement ?? [];
       return statements.some(
-        (stmt) =>
+        (stmt: PolicyStatement) =>
           stmt.Effect === 'Allow' &&
           Array.isArray(stmt.Action) &&
           stmt.Action.includes('dynamodb:PutItem')
       );
     });
     expect(taskRolePolicy).toBeDefined();
-    const allowStatement = taskRolePolicy.Properties.PolicyDocument.Statement.find(
-      (stmt) =>
+    const allowStatement = taskRolePolicy?.Properties.PolicyDocument.Statement.find(
+      (stmt: PolicyStatement) =>
         stmt.Effect === 'Allow' &&
         Array.isArray(stmt.Action) &&
         stmt.Action.includes('dynamodb:PutItem')
     );
-    const actions = allowStatement.Action;
+    const actions = allowStatement?.Action;
     expect(actions).toEqual(
       expect.arrayContaining([
         'dynamodb:GetItem',
@@ -352,9 +364,9 @@ describe('LiveTalkEcsServiceStack', () => {
     ];
     for (const taskDef of Object.values(taskDefs)) {
       const webContainer = taskDef.Properties.ContainerDefinitions.find(
-        (c) => c.Name === 'livetalk-web'
+        (c: ContainerDefinition) => c.Name === 'livetalk-web'
       );
-      const envNames = (webContainer.Environment ?? []).map((e) => e.Name);
+      const envNames = (webContainer.Environment ?? []).map((e: { Name: string }) => e.Name);
       for (const secretName of secretEnvNames) {
         expect(envNames).not.toContain(secretName);
       }
@@ -365,14 +377,16 @@ describe('LiveTalkEcsServiceStack', () => {
     const template = synth('dev');
     const policies = template.findResources('AWS::IAM::Policy');
     const executionRolePolicies = Object.values(policies).filter((p) =>
-      (p.Properties?.Roles ?? []).some((role) => JSON.stringify(role).includes('TaskExecutionRole'))
+      (p.Properties?.Roles ?? []).some((role: unknown) =>
+        JSON.stringify(role).includes('TaskExecutionRole')
+      )
     );
     expect(executionRolePolicies.length).toBeGreaterThan(0);
 
     const hasSecretsRead = executionRolePolicies.some((policy) => {
       const statements = policy.Properties?.PolicyDocument?.Statement ?? [];
       return statements.some(
-        (stmt) =>
+        (stmt: PolicyStatement) =>
           stmt.Effect === 'Allow' &&
           (Array.isArray(stmt.Action)
             ? stmt.Action.includes('secretsmanager:GetSecretValue')
@@ -386,12 +400,14 @@ describe('LiveTalkEcsServiceStack', () => {
     const template = synth('dev');
     const policies = template.findResources('AWS::IAM::Policy');
     const taskRolePolicies = Object.values(policies).filter((p) =>
-      (p.Properties?.Roles ?? []).some((role) => JSON.stringify(role).includes('"Ref":"TaskRole'))
+      (p.Properties?.Roles ?? []).some((role: unknown) =>
+        JSON.stringify(role).includes('"Ref":"TaskRole')
+      )
     );
 
     for (const policy of taskRolePolicies) {
       const statements = policy.Properties?.PolicyDocument?.Statement ?? [];
-      for (const stmt of statements) {
+      for (const stmt of statements as PolicyStatement[]) {
         const actions = Array.isArray(stmt.Action) ? stmt.Action : [stmt.Action];
         expect(actions).not.toContain('secretsmanager:GetSecretValue');
       }

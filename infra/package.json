@@ -9,7 +9,7 @@
     "watch": "tsc -w",
     "test": "jest",
     "test:coverage": "jest --coverage",
-    "lint": "eslint 'bin/**/*.ts' 'lib/**/*.ts'",
+    "lint": "eslint 'bin/**/*.ts' 'lib/**/*.ts' 'tests/**/*.ts'",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "cdk": "npx cdk",
