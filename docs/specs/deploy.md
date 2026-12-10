@@ -4,7 +4,7 @@ sources:
   - infra/lib/cloudfront-stack.ts
   - infra/lib/github-actions-stack.ts
   - .github/workflows/deploy.yml
-sources_hash: 7cb4b922b87f141da54be8e75d4e1049d674e368cdc15aecb5b73a1f2b1a2e22
+sources_hash: 28c738e9da0cc09d277100f8c428ab56e294487347724791ab37c0ccf48e073a
 ---
 
 # LiveTalk のデプロイ先
@@ -65,12 +65,37 @@ DNS レコードは、環境によらず `NagiyuLiveTalkCloudFront{Env}` が自�
 
 | 項目 | 内容 |
 |---|---|
-| トリガー | develop・`integration/**`・master への push (文書・テスト・検査のワークフローなど、デプロイする資材に関わらないものだけの変更では走らない)。手動実行 (環境と、差分を見るだけ (`diff`) かデプロイまで行う (`deploy`) かを選ぶ) |
+| トリガー | develop・`integration/**`・master への push (文書と docs のサイト・テスト・検査と docs の公開のワークフローなど、デプロイする資材に関わらないものだけの変更では走らない)。手動実行 (下の「手動実行の入力」) |
 | デプロイ先の環境 | 手動実行は選んだ環境。master への push は prod、それ以外の push は dev |
 | AWS の認証 | デプロイ先の環境と同じ名前の GitHub Environment の変数 `AWS_ROLE_ARN` のロール |
-| 並行実行 | 環境ごとに直列化する。実行中の run は止めず、待機中は最新だけ残す |
+| 並行実行 | 環境ごとに直列化する。実行中の run は止めず、待機中は最新だけ残す。dev のロックの判定と書き込みも、この直列化の中で行う |
+| dev のロック | dev へデプロイするときと、持ち越しへ付け替えるときに使う (下の「dev のロック」) |
 | イメージのタグ | コミットの SHA。web と batch で同じ |
 | 版 | web の `package.json` の `version`。web のイメージのビルドと、CDK の `APP_VERSION` に渡す |
+
+### 手動実行の入力
+
+| 入力 | 内容 |
+|---|---|
+| `environment` | `dev` か `prod` |
+| `mode` | `diff` (差分を見るだけ) か `deploy` (デプロイまで行う) |
+| `pr-number` | dev へデプロイするときと、`hold-only` のときに要る。ロックの持ち主にする PR 番号 |
+| `hold` | ロックを持ち越し (`pr-{PR 番号}.hold`) にして、デプロイする |
+| `hold-only` | デプロイせずに、`pr-number` の PR のロックを持ち越しに付け替えるだけにする。`mode` によらず、デプロイには進まない |
+
+### dev のロック
+
+dev へのデプロイは、dev のアカウントの S3 バケット `nagiyu-dev-lock` に置くロックで、このリポジトリのほかのブランチのデプロイと排他する。キーの形と、ロックの部品 (nagiyu-workflows の `dev-lock-pr`・`dev-lock`・`dev-lock-current`) の振る舞いは、[nagiyu-workflows の dev のロック](https://github.com/nagiyu/nagiyu-workflows/blob/develop/docs/dev-lock.md) にある。決まりは nagiyu-platform の [ブランチの規約](https://github.com/nagiyu/nagiyu-platform/blob/develop/docs/platform/rules/branching.md) の「dev 環境」にある。
+
+| 場面 | 振る舞い |
+|---|---|
+| push | 先頭のコミットをマージコミットに持つ PR を引く。引けなければ、デプロイせずに成功で終わる |
+| 手動実行 | `pr-number` の PR を使う |
+| ほかのブランチのロックがある | 持ち主を警告に出し、差分もデプロイもせずに成功で終わる |
+| develop へのマージ | 最初に、マージ元の integration のロックを、持ち越しを含めてすべて消す |
+| デプロイが通った | 載せたブランチとコミットを `livetalk/current` に書く (`record-current` ジョブ) |
+
+ロックを置くのはこのワークフローで、消すのは確認を終えた側である。ロールに足す権限は無い。バケットのポリシーが、名前が `-github-actions-dev` で終わるロールに読み書きを許している ([dev のロックの置き場](https://github.com/nagiyu/nagiyu-shared-infra/blob/develop/docs/specs/resource/dev-lock.md))。
 
 ```mermaid
 flowchart TD
@@ -84,11 +109,13 @@ flowchart TD
     D --> I[infrastructure-batch<br/>Batch]
     H --> J[summary]
     I --> J
+    H --> K[record-current<br/>dev に載ったものを書く]
+    I --> K
 ```
 
 | ジョブ | 内容 |
 |---|---|
-| `diff` | シークレットを取り出し、全スタックの `cdk diff` をログに残す。手動実行で `diff` を選んだときは、ここで終わる |
+| `diff` | dev ではロックを取る。ロックを取れなかったとき、PR を引けなかったとき、`hold-only` のときは、ここで終わる。そのあと、シークレットを取り出し、全スタックの `cdk diff` をログに残す。手動実行で `diff` を選んだときは、ここで終わる |
 | `infrastructure-ecr` | ロール・ECR 2 つ・Secrets のスタックをデプロイする。ロールに足した権限が、同じ実行の後続のジョブから効くよう、ロールのスタックを先に置く |
 | `build` | ECR のスタックの出力からリポジトリを取り出し、Web のイメージをビルドして push する |
 | `build-batch` | 同じく、バッチのイメージをビルドして push する (`build` と並行) |
@@ -96,10 +123,12 @@ flowchart TD
 | `infrastructure-batch` | シークレットを取り出し、Batch をデプロイする (`build-batch` の後) |
 | `infrastructure-cloudfront` | `infrastructure-app` の後に CloudFront をデプロイする。CloudFront 経由のヘルスチェックはしない |
 | `summary` | 結果を要約に出す。デプロイの途中で落ちても出す |
+| `record-current` | dev だけ。Web とバッチのデプロイが通ったら、載せたブランチとコミットを `livetalk/current` に書く |
 
 シークレットは、OpenAI の API キーを `--context openAiApiKey` に、VAPID キーの公開鍵と秘密鍵を `--context vapidPublicKey` と `vapidPrivateKey` に渡す ([シークレット](./resource/secrets.md))。
 
 ## 理由
 
 - リージョンを `us-east-1` に固定する。CloudFront の証明書が `us-east-1` にあり ([DNS と証明書](https://github.com/nagiyu/nagiyu-platform/blob/develop/docs/platform/specs/resource/dns-certificate.md))、CloudFront のスタックをそのリージョンに作る必要があるため。サービスのほかのスタックも、同じリージョンにそろえる
+- `livetalk/current` を、Web とバッチの両方が通ったときだけ書く。どちらかが落ちた run の資材を、載ったものとして読ませないため
 - バッチのスタックは、バッチのイメージを push した後にデプロイする。Lambda は、その実行で push したタグのイメージを指すため、先に更新すると、まだ無いイメージを指す

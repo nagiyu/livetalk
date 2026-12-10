@@ -40,5 +40,7 @@ README.md
 
 # アプリのビルドに使わない、このリポジトリのほかの部分
 /infra
+/capture
 /docs
+/docs-site
 /.github

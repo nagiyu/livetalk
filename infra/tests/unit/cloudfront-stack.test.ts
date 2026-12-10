@@ -1,12 +1,11 @@
-const cdk = require('aws-cdk-lib');
-const { Template, Match } = require('aws-cdk-lib/assertions');
-
-require('ts-node/register/transpile-only');
-const { LiveTalkCloudFrontStack } = require('../../lib/cloudfront-stack');
+import * as cdk from 'aws-cdk-lib';
+import { Template, Match } from 'aws-cdk-lib/assertions';
+import type { Environment } from '@nagiyu/infra-common';
+import { LiveTalkCloudFrontStack } from '../../lib/cloudfront-stack';
 
 const STACK_ENV = { account: '000000000000', region: 'us-east-1' };
 
-const synth = (environment) => {
+const synth = (environment: Environment) => {
   const app = new cdk.App();
   const stack = new LiveTalkCloudFrontStack(app, `TestLiveTalkCloudFront${environment}`, {
     environment,
@@ -208,6 +207,24 @@ describe('LiveTalkCloudFrontStack', () => {
         ]),
       }),
     });
+  });
+
+  it('dev 環境では、スタックを消すと assets バケットを中のファイルごと消す', () => {
+    const template = synth('dev');
+    template.hasResource('AWS::S3::Bucket', {
+      Properties: Match.objectLike({ BucketName: 'nagiyu-livetalk-assets-dev' }),
+      DeletionPolicy: 'Delete',
+    });
+    template.resourceCountIs('Custom::S3AutoDeleteObjects', 1);
+  });
+
+  it('prod 環境では、スタックを消しても assets バケットを残す', () => {
+    const template = synth('prod');
+    template.hasResource('AWS::S3::Bucket', {
+      Properties: Match.objectLike({ BucketName: 'nagiyu-livetalk-assets-prod' }),
+      DeletionPolicy: 'Retain',
+    });
+    template.resourceCountIs('Custom::S3AutoDeleteObjects', 0);
   });
 
   it('prod 環境では nagiyu-livetalk-assets-prod バケット名を使用する', () => {
