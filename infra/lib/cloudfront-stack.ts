@@ -50,13 +50,16 @@ export class LiveTalkCloudFrontStack extends cdk.Stack {
 
     // Live2D モデル・Cubism Core 配信用 private S3 バケット。
     // reports-hosting-stack と同様に CloudFront スタック内で S3 + OAC を一体管理する。
+    // dev はスタックを作り直せるよう、置いたファイルごと消す。名前が固定なので、残すと作り直しで名前が衝突する
+    const isProd = environment === 'prod';
     this.assetsBucket = new s3.Bucket(this, 'AssetsBucket', {
       bucketName: `nagiyu-livetalk-assets-${environment}`,
       blockPublicAccess: s3.BlockPublicAccess.BLOCK_ALL,
       encryption: s3.BucketEncryption.S3_MANAGED,
       enforceSSL: true,
       versioned: false,
-      removalPolicy: cdk.RemovalPolicy.RETAIN,
+      removalPolicy: isProd ? cdk.RemovalPolicy.RETAIN : cdk.RemovalPolicy.DESTROY,
+      autoDeleteObjects: !isProd,
     });
 
     const certificateArn = ssm.StringParameter.valueForStringParameter(
