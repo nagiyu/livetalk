@@ -5,7 +5,7 @@ sources:
   - infra/lib/batch-stack.ts
   - infra/bin/app.ts
   - .github/workflows/deploy.yml
-sources_hash: 4258f24109e792fa1e21e1a7ddf35744256070868157670d78d3d054f1c38eed
+sources_hash: c4b081a9120c50b4f8918046547f99d3887b446a1ab8cb46c4cef3e47501301a
 ---
 
 # シークレット
@@ -67,22 +67,23 @@ AWS CLI は、環境ごとに `--profile nagiyu-dev` か `--profile nagiyu-prod`
 
 ### LiveTalk を再デプロイする
 
-バッチへ値を反映するために、`.github/workflows/deploy.yml` を手動実行する。入力は `environment` (`dev` か `prod`) と `mode` (`deploy`)。手動実行は、`--ref` で指したブランチのコードをそのままデプロイするので、ブランチを必ず指定する。
+バッチへ値を反映するために、`.github/workflows/deploy.yml` を手動実行する。入力は `environment` (`dev` か `prod`) と `mode` (`deploy`)。dev では、ロックの持ち主にする PR 番号 (`pr-number`) も渡す ([デプロイ先](../deploy.md)の「dev のロック」)。手動実行は、`--ref` で指したブランチのコードをそのままデプロイするので、ブランチを必ず指定する。
 
 | 環境 | `--ref` | 理由 |
 |---|---|---|
 | prod | `master` | 既定の `develop` から流すと、`develop` のまだリリースしていない資材が本番に出るため |
-| dev | 今 dev に載っている資材のブランチ (dev へ最後にデプロイした run のブランチ。調べ方は下) | 既定の `develop` から流すと、`integration/**` の版が載っているときに、その版を上書きするため |
+| dev | 今 dev に載っている資材のブランチ (調べ方は下) | ほかのブランチを指すと、そのブランチのロックで止まるか、載っている版を上書きするため |
 
 ```bash
 gh workflow run deploy.yml --ref master -f environment=prod -f mode=deploy
-gh workflow run deploy.yml --ref <dev に載っているブランチ> -f environment=dev -f mode=deploy
+gh workflow run deploy.yml --ref <dev に載っているブランチ> -f environment=dev -f mode=deploy -f pr-number=<PR 番号>
 ```
 
-dev に載っているブランチは、このワークフローの直近の run から調べる。`headBranch` が、最後にデプロイした run のブランチである。`mode` に `diff` を選んだ run はデプロイしていない (ジョブ `infrastructure-ecr` が飛ばされている) ので、数えない。
+dev に載っているブランチは、ロックのバケットの `livetalk/current` にある。PR 番号は、そのブランチに入った PR の番号で、そのブランチのロックが残っていれば、その持ち主にそろえる。渡した PR のロックが新しく置かれたときは、確かめ終えたら消す。
 
 ```bash
-gh run list --workflow deploy.yml --limit 5 --json headBranch,event,conclusion,createdAt
+aws s3 cp s3://nagiyu-dev-lock/livetalk/current - --profile nagiyu-dev
+aws s3 ls s3://nagiyu-dev-lock/livetalk/ --recursive --profile nagiyu-dev
 ```
 
 このワークフローは、デプロイのたびに ECS のサービスも強制的に再デプロイする ([デプロイ先](../deploy.md))。そのため、再デプロイは Web とバッチの両方に値を届ける。

@@ -10,6 +10,7 @@ on:
   workflow_dispatch:
 
 permissions:
+  contents: read
   issues: write
 
 jobs:
@@ -17,12 +18,14 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       issues: read
+      # 探索するブランチを選ぶのに、ブランチの一覧と develop との比較を読む
+      contents: read
     outputs:
       title: ${{ steps.check.outputs.title }}
       body: ${{ steps.check.outputs.body }}
     steps:
       - id: check
-        uses: nagiyu/nagiyu-workflows/.github/actions/weekly-exploratory-test@v0.8.0
+        uses: nagiyu/nagiyu-workflows/.github/actions/weekly-exploratory-test@v0.11.0
 
   issue:
     runs-on: ubuntu-latest
@@ -31,7 +34,7 @@ jobs:
     permissions:
       issues: write
     steps:
-      - uses: nagiyu/nagiyu-workflows/.github/actions/weekly-exploratory-test-issue@v0.8.0
+      - uses: nagiyu/nagiyu-workflows/.github/actions/weekly-exploratory-test-issue@v0.11.0
         with:
           title: ${{ needs.check.outputs.title }}
           body: ${{ needs.check.outputs.body }}

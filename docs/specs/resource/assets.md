@@ -3,7 +3,7 @@ sources:
   - infra/lib/cloudfront-stack.ts
   - web/src/lib/characters/client-profiles.ts
   - web/src/app/layout.tsx
-sources_hash: f6f4399af32875737e98c589b66322baeb0d0eeeabc240a0940590eec90922e5
+sources_hash: 4b65e844d8cfd5fc8cc623fb513d1c12867b7482984326cff371d02257fae0a2
 ---
 
 # CloudFront の配信とアセット
@@ -33,7 +33,7 @@ Web の公開の入口になる CloudFront のディストリビューション�
 | 暗号化 | SSE-S3 |
 | HTTPS 以外のアクセス | 拒否 |
 | バージョニング | なし |
-| スタックを削除したとき | バケットを残す (dev も prod も) |
+| スタックを削除したとき | dev は、置いたファイルごとバケットを消す (`autoDeleteObjects`)。prod は残す |
 
 - 暗号化・パブリックアクセスのブロック・HTTPS 限定は、[サービスの S3 バケット](https://github.com/nagiyu/nagiyu-infra-common/blob/develop/docs/service-bucket.md)の固定する設定と同じ。`createServiceBucket` は使わず、バケットを直接作る
 
@@ -105,6 +105,7 @@ Web の公開の入口になる CloudFront のディストリビューション�
 - バケットは `createServiceBucket` を使わず、CloudFront のスタックの中で直接作る。バケットと OAC を、ディストリビューションと同じスタックで一体に管理するため
 - キーから `/assets` を外すのは、ビヘイビアのパス `/assets/*` に当たったリクエストの URI がそのまま S3 のキーになるため。そのままだと、キーに `assets/` を付けて置かなければならない
 - パーツ画像とモデルをリポジトリの外に置き、エッジから配信する。表示の前提として、各環境に事前に置く必要がある
+- dev のバケットを消すのは、dev の環境を作り直せるようにするため。バケットの名前が固定なので、残すと、作り直したスタックが同じ名前のバケットを作れずに止まる。作り直したあとは、下の「アセットを置く」で置き直す
 - 既定のビヘイビアのオリジンの読み取りのタイムアウトを 60 秒にするのは、LLM のストリーミングのため。`HttpOrigin` の最大値が 60 秒
 
 ## 手順

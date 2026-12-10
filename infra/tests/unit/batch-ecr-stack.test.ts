@@ -39,6 +39,22 @@ describe('LiveTalkBatchEcrStack', () => {
     template.resourceCountIs('AWS::SSM::Parameter', 0);
   });
 
+  it('dev では、イメージが残っていてもリポジトリごと消す', () => {
+    const template = synth('dev');
+    template.hasResource('AWS::ECR::Repository', {
+      Properties: Match.objectLike({ EmptyOnDelete: true }),
+      DeletionPolicy: 'Delete',
+    });
+  });
+
+  it('prod では、リポジトリを残す', () => {
+    const template = synth('prod');
+    template.hasResource('AWS::ECR::Repository', {
+      Properties: Match.objectLike({ EmptyOnDelete: Match.absent() }),
+      DeletionPolicy: 'Retain',
+    });
+  });
+
   it('prod でも正しく生成する', () => {
     const template = synth('prod');
     template.hasResourceProperties('AWS::ECR::Repository', {
