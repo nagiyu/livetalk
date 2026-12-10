@@ -209,6 +209,24 @@ describe('LiveTalkCloudFrontStack', () => {
     });
   });
 
+  it('dev 環境では、スタックを消すと assets バケットを中のファイルごと消す', () => {
+    const template = synth('dev');
+    template.hasResource('AWS::S3::Bucket', {
+      Properties: Match.objectLike({ BucketName: 'nagiyu-livetalk-assets-dev' }),
+      DeletionPolicy: 'Delete',
+    });
+    template.resourceCountIs('Custom::S3AutoDeleteObjects', 1);
+  });
+
+  it('prod 環境では、スタックを消しても assets バケットを残す', () => {
+    const template = synth('prod');
+    template.hasResource('AWS::S3::Bucket', {
+      Properties: Match.objectLike({ BucketName: 'nagiyu-livetalk-assets-prod' }),
+      DeletionPolicy: 'Retain',
+    });
+    template.resourceCountIs('Custom::S3AutoDeleteObjects', 0);
+  });
+
   it('prod 環境では nagiyu-livetalk-assets-prod バケット名を使用する', () => {
     const template = synth('prod');
     template.hasResourceProperties('AWS::S3::Bucket', {
