@@ -6,7 +6,7 @@ sources:
   - core/src/usecases/consolidate.usecase.ts
   - core/src/usecases/generate-note.usecase.ts
   - core/src/constants.ts
-sources_hash: 49bf85631d987099a822ca9e14a29790391aa8081e87e4b827690ec538539806
+sources_hash: c1fce5a02ec2142676909f83d1205f4dbd54c6606adc88c98e236379d1adc766
 ---
 
 # 集約バッチ (consolidate-conversations)
@@ -23,6 +23,7 @@ sources_hash: 49bf85631d987099a822ca9e14a29790391aa8081e87e4b827690ec538539806
 
 | 条件 | 外れる範囲 |
 |---|---|
+| [同意](../term/consent.md)が有効でない利用者 | その利用者の全部。カーソルは進めないので、同意し直すと次の回で続きから畳む |
 | 前回の続きから、新しい会話も新しい WebRaw もない | その組の全部 (ノートも作らない) |
 
 勉強の停止、就寝中、lifecycle の有無は見ない。
@@ -33,7 +34,10 @@ sources_hash: 49bf85631d987099a822ca9e14a29790391aa8081e87e4b827690ec538539806
 
 ```mermaid
 flowchart TD
-    S([利用者 × キャラクター]) --> A{新しい会話か<br/>新しい WebRaw がある}
+    U([利用者]) --> C{同意が有効}
+    C -->|いいえ| X0([その利用者は対象外])
+    C -->|はい| S([利用者 × キャラクター])
+    S --> A{新しい会話か<br/>新しい WebRaw がある}
     A -->|ない| X([対象外])
     A -->|ある| R[① カーソル以降の会話と WebRaw を読む]
     R --> M[② 既存の Topic と比べて<br/>名寄せの候補を出す]

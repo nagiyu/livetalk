@@ -3,11 +3,20 @@ import {
   InMemoryMessageRepository,
   InMemoryLifecycleRepository,
   InMemoryProfileRepository,
+  LIVETALK_PRIVACY_VERSION,
+  LIVETALK_TERMS_VERSION,
 } from '@nagiyu/livetalk-core';
 import {
   learnAllUserActivities,
   type LearnAllUserActivitiesParams,
 } from '../../../src/usecases/learn-user-activity.usecase.js';
+
+/** 現行の版に同意済みで有効な同意 */
+const validConsents = {
+  termsAgreed: { version: LIVETALK_TERMS_VERSION, agreedAt: 1 },
+  privacyAgreed: { version: LIVETALK_PRIVACY_VERSION, agreedAt: 1 },
+  ageVerified: { value: true, verifiedAt: 1 },
+};
 
 const fixedNow = 1_750_000_000_000;
 let tick = fixedNow;
@@ -33,7 +42,7 @@ const makeProfileRepoWithUsers = async (userIds: string[]): Promise<InMemoryProf
   const nowMs = () => fixedNow;
   const profileRepo = new InMemoryProfileRepository(store, nowMs);
   for (const id of userIds) {
-    await profileRepo.upsert({ userId: id });
+    await profileRepo.upsert({ userId: id }, { consents: validConsents });
   }
   return profileRepo;
 };
@@ -87,8 +96,8 @@ describe('learnAllUserActivities', () => {
       });
     }
     // u1, u2 を Profile として登録（u2 はメッセージなし）
-    await profileRepo.upsert({ userId: 'u1' });
-    await profileRepo.upsert({ userId: 'u2' });
+    await profileRepo.upsert({ userId: 'u1' }, { consents: validConsents });
+    await profileRepo.upsert({ userId: 'u2' }, { consents: validConsents });
 
     const result = await learnAllUserActivities({
       profileRepo,
@@ -121,7 +130,7 @@ describe('learnAllUserActivities', () => {
         text: `ageha msg ${i}`,
       });
     }
-    await profileRepo.upsert({ userId: 'u1' });
+    await profileRepo.upsert({ userId: 'u1' }, { consents: validConsents });
 
     const result = await learnAllUserActivities({
       profileRepo,
@@ -163,7 +172,7 @@ describe('learnAllUserActivities', () => {
         text: `ageha msg ${i}`,
       });
     }
-    await profileRepo.upsert({ userId: 'u1' });
+    await profileRepo.upsert({ userId: 'u1' }, { consents: validConsents });
 
     const result = await learnAllUserActivities({
       profileRepo,
@@ -204,8 +213,8 @@ describe('learnAllUserActivities', () => {
         text: `msg ${i}`,
       });
     }
-    await profileRepo.upsert({ userId: 'u1' });
-    await profileRepo.upsert({ userId: 'u2' });
+    await profileRepo.upsert({ userId: 'u1' }, { consents: validConsents });
+    await profileRepo.upsert({ userId: 'u2' }, { consents: validConsents });
 
     const result = await learnAllUserActivities({
       profileRepo,
@@ -263,7 +272,7 @@ describe('learnAllUserActivities', () => {
         });
       }
     }
-    await profileRepo.upsert({ userId: 'u1' });
+    await profileRepo.upsert({ userId: 'u1' }, { consents: validConsents });
 
     const result = await learnAllUserActivities({
       profileRepo,
@@ -275,5 +284,41 @@ describe('learnAllUserActivities', () => {
     // u1 はキャラエラーがあるので failed に計上
     expect(result.failedUsers).toBe(1);
     expect(result.failedUserIds).toContain('u1');
+  });
+
+  describe('同意の確認', () => {
+    it('同意が無い・版が古い利用者はスキップし、メッセージを読まない', async () => {
+      const { messageRepo, lifecycleRepo, profileRepo } = makeRepos();
+      await profileRepo.upsert({ userId: 'none' });
+      await profileRepo.upsert(
+        { userId: 'old' },
+        { consents: { ...validConsents, termsAgreed: { version: 'old', agreedAt: 1 } } }
+      );
+      const listSpy = jest.spyOn(messageRepo, 'listSince');
+
+      const result = await learnAllUserActivities(
+        makeParams({ profileRepo, messageRepo, lifecycleRepo })
+      );
+
+      expect(result.skippedUsers).toBe(2);
+      expect(result.processedUsers).toBe(0);
+      expect(result.failedUsers).toBe(0);
+      expect(listSpy).not.toHaveBeenCalled();
+    });
+
+    it('プロフィールの読み取りに失敗した利用者は処理せず failed に数える', async () => {
+      const { messageRepo, lifecycleRepo, profileRepo } = makeRepos();
+      await profileRepo.upsert({ userId: 'u1' }, { consents: validConsents });
+      jest.spyOn(profileRepo, 'getById').mockRejectedValue(new Error('読み取り失敗'));
+      const listSpy = jest.spyOn(messageRepo, 'listSince');
+
+      const result = await learnAllUserActivities(
+        makeParams({ profileRepo, messageRepo, lifecycleRepo })
+      );
+
+      expect(result.failedUsers).toBe(1);
+      expect(result.failedUserIds).toEqual(['u1']);
+      expect(listSpy).not.toHaveBeenCalled();
+    });
   });
 });

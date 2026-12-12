@@ -1,6 +1,17 @@
 import { InMemoryAuthUserRoleSourceReader, InMemorySingleTableStore } from '@nagiyu/aws';
 import { logger } from '@nagiyu/common';
-import { InMemoryStudyUsageRepository } from '@nagiyu/livetalk-core';
+import {
+  InMemoryStudyUsageRepository,
+  LIVETALK_PRIVACY_VERSION,
+  LIVETALK_TERMS_VERSION,
+} from '@nagiyu/livetalk-core';
+
+/** 現行の版に同意済みで有効な同意 */
+const validConsents = {
+  termsAgreed: { version: LIVETALK_TERMS_VERSION, agreedAt: 1 },
+  privacyAgreed: { version: LIVETALK_PRIVACY_VERSION, agreedAt: 1 },
+  ageVerified: { value: true, verifiedAt: 1 },
+};
 
 jest.mock('@nagiyu/livetalk-core', () => ({
   // 停止判定・枠の配分・回数の記録は実物を使い、キャラクター定義と acquireForUser だけを差し替える
@@ -58,6 +69,7 @@ describe('acquireAllUsers', () => {
     getById: jest.fn().mockImplementation(async ({ userId }: { userId: string }) => ({
       userId,
       createdAt: createdAtByUser[userId] ?? NOW_MS - HOUR_MS,
+      consents: validConsents,
     })),
     upsert: jest.fn(),
   });
@@ -715,7 +727,7 @@ describe('acquireAllUsers', () => {
       const profileRepo = makeProfileRepo(['bad', 'good']);
       profileRepo.getById.mockImplementation(async ({ userId }: { userId: string }) => {
         if (userId === 'bad') throw new Error('Profile の読み取り失敗');
-        return { userId, createdAt: NOW_MS };
+        return { userId, createdAt: NOW_MS, consents: validConsents };
       });
 
       const result = await run({ profileRepo: profileRepo as never });
@@ -724,26 +736,60 @@ describe('acquireAllUsers', () => {
       expect(used).toEqual({ 'good:hiyori': 20 });
     });
 
-    it('お試しの判定に要る Profile がない無料の利用者は失敗として数える', async () => {
+    it.each([
+      ['同意が無い', { userId: 'u1', createdAt: NOW_MS }],
+      [
+        '版が古い',
+        {
+          userId: 'u1',
+          createdAt: NOW_MS,
+          consents: { ...validConsents, termsAgreed: { version: 'old', agreedAt: 1 } },
+        },
+      ],
+      ['Profile がない', null],
+    ])('%s利用者は区分に数えず、勉強せずスキップする (運営者でも同じ)', async (_label, profile) => {
+      authReader.putItem({ userId: 'u1', Roles: ['livetalk-operator'] });
       const profileRepo = makeProfileRepo(['u1']);
-      profileRepo.getById.mockResolvedValue(null);
+      profileRepo.getById.mockResolvedValue(profile);
+      const lifecycleRepo = makeLifecycleRepo();
 
-      const result = await run({ profileRepo: profileRepo as never });
+      const result = await run({
+        profileRepo: profileRepo as never,
+        lifecycleRepo: lifecycleRepo as never,
+      });
 
-      expect(result.failedUserIds).toEqual(['u1']);
+      expect(result.skippedUsers).toBe(1);
+      expect(result.failedUsers).toBe(0);
+      expect(result.tierUsers).toEqual({ operator: 0, standard: 0, freeTrial: 0, freeExpired: 0 });
+      expect(lifecycleRepo.get).not.toHaveBeenCalled();
       expect(mockAcquireForUser).not.toHaveBeenCalled();
     });
 
-    it('Profile がなくても、運営者は期限を見ずに勉強できる', async () => {
-      authReader.putItem({ userId: 'u1', Roles: ['livetalk-operator'] });
-      mockAcquireForUser.mockResolvedValue(acquired);
-      const profileRepo = makeProfileRepo(['u1']);
-      profileRepo.getById.mockResolvedValue(null);
+    it('同意が無い利用者の後ろの、同意が有効な利用者は勉強する', async () => {
+      const used: Record<string, number> = {};
+      drainByUser(used);
+      mockGetAllCharacterIds.mockReturnValue(['hiyori']);
+      const profileRepo = makeProfileRepo(['no', 'good']);
+      profileRepo.getById.mockImplementation(async ({ userId }: { userId: string }) =>
+        userId === 'no'
+          ? { userId, createdAt: NOW_MS }
+          : { userId, createdAt: NOW_MS, consents: validConsents }
+      );
 
       const result = await run({ profileRepo: profileRepo as never });
 
       expect(result.failedUsers).toBe(0);
-      expect(mockAcquireForUser).toHaveBeenCalled();
+      expect(used).toEqual({ 'good:hiyori': 20 });
+      expect(result.tierUsers.freeTrial).toBe(1);
+    });
+
+    it('Profile を 1 人につき 1 回だけ読む', async () => {
+      mockAcquireForUser.mockResolvedValue(acquired);
+      const profileRepo = makeProfileRepo(['u1']);
+
+      await run({ profileRepo: profileRepo as never });
+
+      expect(profileRepo.getById).toHaveBeenCalledTimes(1);
     });
 
     it('全体の上限で断られたら、利用者とキャラクターの回数が戻る', async () => {

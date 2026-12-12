@@ -7,6 +7,7 @@ import {
   type MessageRepository,
   type ProfileRepository,
 } from '@nagiyu/livetalk-core';
+import { hasValidConsent } from './consent.js';
 
 export interface LearnAllUserActivitiesParams {
   profileRepo: ProfileRepository;
@@ -24,10 +25,13 @@ export interface LearnAllUserActivitiesResult {
 }
 
 /**
- * 全アクティブユーザーの活動時間を学習する。
+ * 同意が有効な全アクティブユーザーの活動時間を学習する。
  *
  * ProfileRepository（GSI1）でユーザーを列挙し、
- * 各ユーザーについて全キャラクターの発話履歴を学習する。
+ * 利用規約・プライバシーポリシーへの同意が現行の版で有効な各ユーザーについて、
+ * 全キャラクターの発話履歴を学習する。
+ * 同意が有効でないユーザーは skippedUsers に数えて処理しない。
+ * 同意の確認（プロフィールの読み取り）に失敗したユーザーは、通さずに失敗として数える。
  * あるキャラクターで失敗しても他キャラクターの処理は継続する。
  */
 export async function learnAllUserActivities(
@@ -55,6 +59,14 @@ export async function learnAllUserActivities(
     let hasLearned = false;
 
     try {
+      // 同意は規約上のゲートなので、キャラクターの走査より前に判定する。読み取りに失敗したら外側の catch で失敗として数える
+      const profile = await profileRepo.getById({ userId });
+      if (!hasValidConsent(profile)) {
+        logger.info('[learnAllUserActivities] 同意が有効でない利用者をスキップ', { userId });
+        result.skippedUsers++;
+        continue;
+      }
+
       for (const characterId of allCharacterIds) {
         const characterDef = getCharacterDefinitionById(characterId);
         if (!characterDef) {

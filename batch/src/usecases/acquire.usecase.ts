@@ -20,6 +20,7 @@ import {
   type FreshnessCheckRequestRepository,
   type LifecycleRepository,
   type MessageRepository,
+  type ProfileEntity,
   type ProfileRepository,
   type StudyTopicRepository,
   type StudyUsageRepository,
@@ -27,6 +28,7 @@ import {
   type UlidFactory,
   type WebRawRepository,
 } from '@nagiyu/livetalk-core';
+import { hasValidConsent } from './consent.js';
 
 /** 利用者の区分ごとの人数。お試しの判定は無料の利用者だけに行う */
 export interface StudyTierUserCounts {
@@ -37,12 +39,6 @@ export interface StudyTierUserCounts {
   /** 無料でお試しを過ぎた */
   freeExpired: number;
 }
-
-/** バッチのエラーメッセージ */
-export const ACQUIRE_ERROR_MESSAGES = {
-  PROFILE_NOT_FOUND:
-    '利用者の Profile が見つからず、お試しの期限を判定できません (勉強を止めて失敗として数える)',
-} as const;
 
 export interface AcquireAllUsersParams {
   profileRepo: ProfileRepository;
@@ -70,7 +66,7 @@ export interface AcquireAllUsersParams {
 export interface AcquireAllUsersResult {
   processedUsers: number;
   /**
-   * 勉強しなかった利用者の数。お試しを過ぎた無料の利用者、勉強するキャラクターがいなかった利用者に加え、
+   * 勉強しなかった利用者の数。同意が有効でない利用者、お試しを過ぎた無料の利用者、勉強するキャラクターがいなかった利用者に加え、
    * 全体の上限で打ち切った回の、まだ処理していなかった利用者も含む (勉強を始められなかったという点で同じため)。
    * 打ち切った利用者本人は、打ち切るまでの結果で processed / failed を数える。
    */
@@ -116,11 +112,13 @@ interface StudyingCharacter {
 }
 
 /**
- * 全アクティブユーザーの全キャラクターについて acquire（Web「取得だけ」）を実行する
+ * 同意が有効な全アクティブユーザーの全キャラクターについて acquire（Web「取得だけ」）を実行する
  * （リブトーク知識再設計 P3 / #3699）。
  *
- * ProfileRepository（GSI1）でユーザーを列挙し、各ユーザーについて全キャラクターを走査し、
- * lifecycle 未登録キャラはスキップする。あるキャラクターで失敗しても他キャラクターの
+ * ProfileRepository（GSI1）でユーザーを列挙し、利用規約・プライバシーポリシーへの同意が現行の版で
+ * 有効な各ユーザーについて全キャラクターを走査し、lifecycle 未登録キャラはスキップする。
+ * 同意が有効でないユーザーは skippedUsers に数え、区分ごとの人数にも含めない。
+ * 同意の確認（プロフィールの読み取り）に失敗したユーザーは、通さずに失敗として数える。あるキャラクターで失敗しても他キャラクターの
  * 処理は継続する（`studyAllUsers` / `consolidateAllConversations` と同じ fail-warn 方針）。
  */
 export async function acquireAllUsers(
@@ -173,11 +171,19 @@ export async function acquireAllUsers(
     let hasAcquired = false;
 
     try {
+      // 同意は規約上のゲートなので、区分と 1 日の上限の判定より前に確かめる。読み取りに失敗したら外側の catch で失敗として数える
+      const profile = await profileRepo.getById({ userId });
+      if (!hasValidConsent(profile)) {
+        logger.info('[acquireAllUsers] 同意が有効でない利用者をスキップ', { userId });
+        result.skippedUsers++;
+        continue;
+      }
+
       // 区分と 1 日の上限を先に決める。読み取りの失敗は外側の catch で失敗として数え、勉強しない:
       // 区分がわからないまま勉強すると、原価の上限を守れないため
       const dailyLimit = await resolveUserDailyLimit(
         userId,
-        profileRepo,
+        profile,
         authUserRoleSourceReader,
         now().getTime(),
         result.tierUsers
@@ -326,30 +332,25 @@ export async function acquireAllUsers(
  * 利用者の勉強の 1 日の上限を決める。区分ごとの人数も数える。
  *
  * auth にユーザーがいなければロールなし (無料) として扱う。
- * 無料の利用者は Profile の作成時刻からお試しの期限を判定するため、Profile がなければ判定できず投げる。
+ * 無料の利用者は Profile の作成時刻からお試しの期限を判定する。
+ * Profile は呼び出し側が同意の判定のために読み済みのものを受け取る (同意が有効なら Profile は必ずある)。
  *
- * @throws auth または Profile の読み取りに失敗したとき、判定に要る Profile がないとき
+ * @throws auth の読み取りに失敗したとき
  */
 async function resolveUserDailyLimit(
   userId: string,
-  profileRepo: ProfileRepository,
+  profile: ProfileEntity,
   authUserRoleSourceReader: AuthUserRoleSourceReader,
   nowMs: number,
   tierUsers: StudyTierUserCounts
 ): Promise<number> {
-  const [profile, sources] = await Promise.all([
-    profileRepo.getById({ userId }),
-    authUserRoleSourceReader.getRoleSources(userId),
-  ]);
+  const sources = await authUserRoleSourceReader.getRoleSources(userId);
   const effectiveRoles = getEffectiveRoles(sources?.roles ?? [], sources?.roleGrants ?? [], nowMs);
   const tier = resolveStudyTier(effectiveRoles);
 
   if (tier !== 'free') {
     tierUsers[tier]++;
     return resolveStudyDailyLimit(tier, false);
-  }
-  if (!profile) {
-    throw new Error(ACQUIRE_ERROR_MESSAGES.PROFILE_NOT_FOUND);
   }
   const trialActive = isStudyTrialActive(profile.createdAt, nowMs);
   if (trialActive) {
