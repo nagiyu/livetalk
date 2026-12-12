@@ -222,6 +222,32 @@ describe('runChatUseCase', () => {
   });
 
   describe('正常フロー', () => {
+    it('voiceClient を渡さなければ合成せず、sentence を出さずに text と done を返す', async () => {
+      const llm = makeLLMClient(['おはよう。', '今日もいい天気ですね。']);
+      const repo = makeRepo();
+
+      const events = await collectEvents(
+        runChatUseCase({
+          ...makeBaseParams(),
+          llmClient: llm,
+          voiceClient: undefined,
+          messageRepository: repo,
+        })
+      );
+
+      expect(events.filter((e) => e.type === 'sentence')).toHaveLength(0);
+      expect(
+        events
+          .filter((e): e is Extract<ChatEvent, { type: 'text' }> => e.type === 'text')
+          .map((e) => e.delta)
+          .join('')
+      ).toBe('おはよう。今日もいい天気ですね。');
+      expect(events[events.length - 1]).toEqual({ type: 'done' });
+      expect(repo.create).toHaveBeenCalledWith(
+        expect.objectContaining({ role: 'assistant', text: 'おはよう。今日もいい天気ですね。' })
+      );
+    });
+
     it('text delta を順番に yield する', async () => {
       const llm = makeLLMClient(['おは', 'よう。']);
       const voice = makeVoiceClient();
