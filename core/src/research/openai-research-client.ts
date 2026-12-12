@@ -9,7 +9,7 @@ import {
 } from '@nagiyu/common';
 import type { CharacterDefinition } from '../characters/types.js';
 import type { IResearchClient, ResearchResult } from './types.js';
-import { withLLMRetry, withLLMTimeout } from '../lib/llm-retry.js';
+import { LLMTimeoutError, withLLMRetry, withLLMTimeout } from '../lib/llm-retry.js';
 import { LLM_MODELS, LLM_REASONING_EFFORT } from '../llm-client/models.js';
 import { buildResearchPrompt } from './research.prompt.js';
 import { countWebSearchCalls, logWebSearchUsage } from './web-search-usage.js';
@@ -22,6 +22,12 @@ const RESEARCH_MODEL = LLM_MODELS.research;
  */
 const RESEARCH_REASONING_EFFORT: ReasoningEffort = LLM_REASONING_EFFORT.research;
 const REQUEST_TIMEOUT_MS = 120_000;
+/**
+ * 1 回のリクエストの出力 (推論を含む) の上限。ふつうのリサーチの出力の数倍を見込み、
+ * 生成が長引いたときに 1 回で課金される量を抑える。上限で止まった応答は
+ * `incomplete` として使用量をログに残し、不正な応答として扱う (再試行しない)。
+ */
+const RESEARCH_MAX_OUTPUT_TOKENS = 16_000;
 const LLM_USAGE_SERVICE = 'livetalk';
 const LLM_USAGE_PURPOSE = 'research';
 
@@ -65,32 +71,7 @@ export class OpenAIResearchClient implements IResearchClient {
   }
 
   public async research(query: string, character: CharacterDefinition): Promise<ResearchResult> {
-    const response = await withLLMRetry(() =>
-      withLLMTimeout(
-        this.client.responses.parse({
-          model: this.model,
-          stream: false,
-          reasoning: { effort: this.effort },
-          tools: [{ type: 'web_search' }],
-          tool_choice: 'required',
-          text: { format: zodTextFormat(researchResultSchema, 'livetalk_research') },
-          input: [
-            {
-              role: 'user',
-              content: [
-                {
-                  type: 'input_text',
-                  // リサーチは呼んだ時に実行されるため、今日は呼び出し時点の日付を渡す
-                  text: buildResearchPrompt(query, character, new Date()),
-                },
-              ],
-            },
-          ],
-        }),
-        REQUEST_TIMEOUT_MS,
-        RESEARCH_ERROR_MESSAGES.TIMEOUT
-      )
-    );
+    const response = await withLLMRetry(() => this.requestOnce(query, character));
 
     const outcome = resolveOpenAIResponsesOutcome(response.status);
     logLLMUsage({
@@ -118,5 +99,57 @@ export class OpenAIResearchClient implements IResearchClient {
     }
 
     return { ...response.output_parsed, webSearchCalls };
+  }
+
+  /**
+   * リサーチのリクエストを 1 回送る。タイムアウトしたらリクエストを取り消す。
+   *
+   * 取り消したリクエストは応答が無く、使用量が分からないため、
+   * 呼び出したことだけを `aborted` としてログに残す。
+   */
+  private async requestOnce(query: string, character: CharacterDefinition) {
+    try {
+      return await withLLMTimeout(
+        (signal) =>
+          this.client.responses.parse(
+            {
+              model: this.model,
+              stream: false,
+              reasoning: { effort: this.effort },
+              max_output_tokens: RESEARCH_MAX_OUTPUT_TOKENS,
+              tools: [{ type: 'web_search' }],
+              tool_choice: 'required',
+              text: { format: zodTextFormat(researchResultSchema, 'livetalk_research') },
+              input: [
+                {
+                  role: 'user',
+                  content: [
+                    {
+                      type: 'input_text',
+                      // リサーチは呼んだ時に実行されるため、今日は呼び出し時点の日付を渡す
+                      text: buildResearchPrompt(query, character, new Date()),
+                    },
+                  ],
+                },
+              ],
+            },
+            { signal }
+          ),
+        REQUEST_TIMEOUT_MS,
+        RESEARCH_ERROR_MESSAGES.TIMEOUT
+      );
+    } catch (error) {
+      if (error instanceof LLMTimeoutError) {
+        logLLMUsage({
+          service: LLM_USAGE_SERVICE,
+          purpose: LLM_USAGE_PURPOSE,
+          model: this.model,
+          reasoningEffort: this.effort ?? undefined,
+          outcome: 'aborted',
+          ...extractOpenAIResponsesUsage(undefined),
+        });
+      }
+      throw error;
+    }
   }
 }
