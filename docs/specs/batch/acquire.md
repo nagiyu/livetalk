@@ -11,7 +11,7 @@ sources:
   - core/src/repositories/study-usage-counting.ts
   - core/src/lifecycle/state-resolver.ts
   - core/src/constants.ts
-sources_hash: 18c89a1b913c93637878abed537c9b93616502b10c0400bcf177f74258f33173
+sources_hash: 82b25c891b567a68d3740cb23e92d0377bdfe63b4bcb1016b139e642058882a2
 ---
 
 # 勉強バッチ (acquire)
