@@ -21,7 +21,10 @@ jest.mock('@/lib/server/api-error-reporting', () => ({
     onError: jest.fn(() => jest.fn()),
   },
 }));
-jest.mock('@/lib/server/llm', () => ({ getLLMClient: jest.fn() }));
+jest.mock('@/lib/server/llm', () => ({
+  getLLMClient: jest.fn(),
+  getDecisionClient: jest.fn(),
+}));
 jest.mock('@/lib/server/voice', () => ({ getVoiceClient: jest.fn() }));
 jest.mock('@/lib/server/safety', () => ({
   getModerationClient: jest.fn().mockReturnValue({}),

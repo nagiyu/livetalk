@@ -21,7 +21,7 @@ import { getCharacterDefinition, hasCharacter } from '@/lib/characters/registry'
 import { getConsentStatus } from '@/lib/server/consent';
 import { getSession } from '@/lib/server/session';
 import { errorReporter, withApiErrorReporting } from '@/lib/server/api-error-reporting';
-import { getLLMClient } from '@/lib/server/llm';
+import { getDecisionClient, getLLMClient } from '@/lib/server/llm';
 import { getVoiceClient } from '@/lib/server/voice';
 import { getModerationClient } from '@/lib/server/safety';
 import { getTopicRetriever } from '@/lib/server/topic-retriever';
@@ -242,6 +242,7 @@ export const POST = withApiErrorReporting(
             freshnessCheckRequestRepository: createFreshnessCheckRequestRepository(),
             noteRepository: createNoteRepository(),
             consolidationCursorRepository: createConsolidationCursorRepository(),
+            decisionClient: getDecisionClient(),
           });
 
           for await (const event of eventGenerator) {

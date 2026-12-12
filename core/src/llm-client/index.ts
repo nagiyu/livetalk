@@ -13,8 +13,10 @@ export type {
   ChatMessage,
   ChatOptions,
   ChatPurpose,
+  IDecisionClient,
   IEmbeddingClient,
   ILLMClient,
+  PredicateDecision,
   PurposeModelMap,
 } from './types.js';
 
@@ -34,11 +36,20 @@ export {
 } from './openai-client.js';
 
 export {
+  OpenAIDecisionClient,
+  OPENAI_DECISION_MODEL,
+  OPENAI_DECISION_ERROR_MESSAGES,
+  type OpenAIDecisionClientOptions,
+} from './openai-decision-client.js';
+
+export {
   createLLMClient,
   createEmbeddingClient,
+  createDecisionClient,
   FACTORY_ERROR_MESSAGES,
   type CreateLLMClientOptions,
   type CreateEmbeddingClientOptions,
+  type CreateDecisionClientOptions,
   type ProviderSecretConfig,
 } from './factory.js';
 
