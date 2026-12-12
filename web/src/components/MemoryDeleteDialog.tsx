@@ -34,7 +34,7 @@ export default function MemoryDeleteDialog({
     <ConfirmDialog
       open={item !== null}
       title="この記憶を削除しますか？"
-      description={item ? `「${item.text}」を忘れます。元には戻せません。` : undefined}
+      description={item ? `「${item.text}」を忘れます。` : undefined}
       confirmTestId="memory-delete-confirm"
       loading={loading}
       onConfirm={onConfirm}

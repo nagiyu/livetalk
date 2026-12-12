@@ -29,6 +29,13 @@ describe('MemoryDeleteDialog', () => {
     expect(annotation).toHaveTextContent(getMemoryDeleteAnnotation());
   });
 
+  it('元に戻せない旨は注釈の 1 か所だけに出す', () => {
+    render(<MemoryDeleteDialog item={item} onConfirm={jest.fn()} onCancel={jest.fn()} />);
+    const text = screen.getByRole('dialog').textContent ?? '';
+    expect(text.match(/元には戻せ/g)).toHaveLength(1);
+    expect(screen.getByTestId('delete-annotation')).toHaveTextContent('元には戻せない');
+  });
+
   it('characterId に ageha を指定するとアゲハの注釈を表示する', () => {
     render(
       <MemoryDeleteDialog
