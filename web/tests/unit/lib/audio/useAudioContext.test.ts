@@ -166,4 +166,104 @@ describe('useAudioContext', () => {
       expect(result.current.getContext()).toBe(result.current.audioContext);
     });
   });
+
+  describe('止まった AudioContext の再開', () => {
+    /** ensureUnlocked で AudioContext を作り、state を書き換えられるインスタンスを返す */
+    async function setupUnlocked(state: string) {
+      const mockResume = jest.fn().mockResolvedValue(undefined);
+      const instance = { state: 'running', resume: mockResume };
+      Object.defineProperty(window, 'AudioContext', {
+        writable: true,
+        configurable: true,
+        value: jest.fn(() => instance),
+      });
+      const hook = renderHook(() => useAudioContext());
+      await act(async () => {
+        await hook.result.current.ensureUnlocked();
+      });
+      instance.state = state;
+      return { hook, mockResume };
+    }
+
+    function setVisibility(value: DocumentVisibilityState) {
+      Object.defineProperty(document, 'visibilityState', {
+        configurable: true,
+        get: () => value,
+      });
+    }
+
+    afterEach(() => {
+      setVisibility('visible');
+    });
+
+    it.each(['click', 'touchend', 'keydown'])(
+      'suspended のとき %s で resume する',
+      async (type) => {
+        const { mockResume } = await setupUnlocked('suspended');
+        document.body.dispatchEvent(new Event(type, { bubbles: true }));
+        expect(mockResume).toHaveBeenCalledTimes(1);
+      }
+    );
+
+    it('子の要素が伝播を止めても resume する', async () => {
+      const { mockResume } = await setupUnlocked('suspended');
+      const child = document.createElement('button');
+      document.body.appendChild(child);
+      child.addEventListener('click', (e) => e.stopPropagation());
+      child.dispatchEvent(new Event('click', { bubbles: true }));
+      expect(mockResume).toHaveBeenCalledTimes(1);
+      child.remove();
+    });
+
+    it('interrupted (iOS Safari) のときも resume する', async () => {
+      const { mockResume } = await setupUnlocked('interrupted');
+      document.dispatchEvent(new Event('click'));
+      expect(mockResume).toHaveBeenCalledTimes(1);
+    });
+
+    it('running のときは resume しない', async () => {
+      const { mockResume } = await setupUnlocked('running');
+      document.dispatchEvent(new Event('click'));
+      expect(mockResume).not.toHaveBeenCalled();
+    });
+
+    it('画面が表示に戻ったとき resume する', async () => {
+      const { mockResume } = await setupUnlocked('suspended');
+      setVisibility('visible');
+      document.dispatchEvent(new Event('visibilitychange'));
+      expect(mockResume).toHaveBeenCalledTimes(1);
+    });
+
+    it('画面が隠れたときは resume しない', async () => {
+      const { mockResume } = await setupUnlocked('suspended');
+      setVisibility('hidden');
+      document.dispatchEvent(new Event('visibilitychange'));
+      expect(mockResume).not.toHaveBeenCalled();
+    });
+
+    it('resume が失敗しても例外を投げない', async () => {
+      const { mockResume } = await setupUnlocked('suspended');
+      mockResume.mockRejectedValueOnce(new Error('not allowed'));
+      document.dispatchEvent(new Event('click'));
+      await act(async () => {
+        await Promise.resolve();
+      });
+      expect(mockResume).toHaveBeenCalledTimes(1);
+    });
+
+    it('AudioContext の作成前は操作で何もしない', () => {
+      const { mockResume } = setupMockAudioContext('suspended');
+      renderHook(() => useAudioContext());
+      document.dispatchEvent(new Event('click'));
+      expect(mockResume).not.toHaveBeenCalled();
+    });
+
+    it('アンマウント後は操作で resume しない', async () => {
+      const { hook, mockResume } = await setupUnlocked('suspended');
+      hook.unmount();
+      document.dispatchEvent(new Event('click'));
+      document.dispatchEvent(new Event('visibilitychange'));
+      expect(mockResume).not.toHaveBeenCalled();
+    });
+  });
 });
