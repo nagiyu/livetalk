@@ -330,6 +330,48 @@ export function defineTopicRepositoryContract(
       });
     });
 
+    describe('updateWebFactEscalationJudgment', () => {
+      it('存在しない WEB fact は何もせず成功する', async () => {
+        await expect(
+          repository.updateWebFactEscalationJudgment(
+            { userId: 'u1', characterId: 'hiyori', topicId: 'TOPIC-001', factId: 'missing' },
+            '2026-06-07',
+            null
+          )
+        ).resolves.toBeUndefined();
+      });
+
+      it('判定した日と予定の日付だけを更新し、他の属性は保たれる', async () => {
+        const created = await repository.putWebFact(
+          buildWebFactInput({ factId: 'FACT-JUDGE', volatility: 'high', nextReview: 5 })
+        );
+        const key = {
+          userId: created.userId,
+          characterId: created.characterId,
+          topicId: created.topicId,
+          factId: created.factId,
+        };
+
+        await repository.updateWebFactEscalationJudgment(key, '2026-06-07', '2026-06-12');
+
+        const list = () =>
+          repository.listWebFacts(created.userId, created.characterId, created.topicId);
+        expect((await list()).find((f) => f.factId === 'FACT-JUDGE')).toEqual({
+          ...created,
+          escalationJudgedOn: '2026-06-07',
+          escalationEventDate: '2026-06-12',
+        });
+
+        // 日付なしと判定した場合も、判定済みとして null で読み戻せる
+        await repository.updateWebFactEscalationJudgment(key, '2026-06-08', null);
+        expect((await list()).find((f) => f.factId === 'FACT-JUDGE')).toEqual({
+          ...created,
+          escalationJudgedOn: '2026-06-08',
+          escalationEventDate: null,
+        });
+      });
+    });
+
     describe('updateWebFactNextReview', () => {
       const nowMs = 1_000_000;
 

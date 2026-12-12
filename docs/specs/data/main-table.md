@@ -25,7 +25,7 @@ sources:
   - core/src/mappers/safety-event.mapper.ts
   - core/src/mappers/notification-event.mapper.ts
   - core/src/mappers/push-subscription.mapper.ts
-sources_hash: ee789033283c76a6dfb591636585a9378394ddca4b20db03085e58880a523d97
+sources_hash: cd37146d58ac21a0696c605f64e334cf0a39383e6b27f440671eee4c421bb76d
 ---
 
 # LiveTalk のテーブル
@@ -144,7 +144,7 @@ LiveTalk のデータをすべて保存する DynamoDB の 1 つのテーブル�
 | メッセージ | `UserID`、`CharacterID`、`MessageID`、`Role`、`Text` |
 | Topic | `UserID`、`CharacterID`、`TopicID`、`Subject`、`CanonicalSummary`、`Category`、`Care`、`Embedding`、`RequestText` と `RequestedAt` (任意) |
 | SELF fact | `UserID`、`CharacterID`、`TopicID`、`FactID`、`Text`、`Provenance` |
-| WEB fact | `UserID`、`CharacterID`、`TopicID`、`FactID`、`Text`、`SourceUrls`、`Volatility`、`ObservedAt`、`NextReview` (任意) |
+| WEB fact | `UserID`、`CharacterID`、`TopicID`、`FactID`、`Text`、`SourceUrls`、`Volatility`、`ObservedAt`、`NextReview` (任意)、`EscalationJudgedOn` と `EscalationEventDate` (任意。重要通知の判定をした日と、そのとき取り出した予定の日付。日付が無いときは空文字) |
 | ノート | `UserID`、`CharacterID`、`NoteID`、`TopicID`、`Subject`、`Headline`、`Reaction` (任意) |
 | ノートの見送りの記録 | `UserID`、`CharacterID`、`TopicID`、`DecidedAt` |
 | 探索の記録 | `UserID`、`CharacterID`、`TopicID`、`ExploredAt`、`RecentAngles` |

@@ -53,6 +53,7 @@ jest.mock('@nagiyu/livetalk-core', () => ({
     topic ? `${topic}について教えて` : '話したいことってなに？'
   ),
   detectCriticalTopic: jest.fn(),
+  canNotifyCritical: jest.fn(() => true),
   shouldNotifyNow: jest.fn(),
   getAllCharacterIds: jest.fn(() => ['hiyori']),
   getCharacterDefinitionById: jest.fn((id: string) => ({
@@ -103,6 +104,7 @@ const mockSendWebPush = jest.requireMock('@nagiyu/common/push')
 const core = jest.requireMock('@nagiyu/livetalk-core');
 const mockDetectCriticalTopic = core.detectCriticalTopic as jest.Mock;
 const mockShouldNotifyNow = core.shouldNotifyNow as jest.Mock;
+const mockCanNotifyCritical = core.canNotifyCritical as jest.Mock;
 const mockGetAllCharacterIds = core.getAllCharacterIds as jest.Mock;
 const mockSelectNotificationsToSend = core.selectNotificationsToSend as jest.Mock;
 
@@ -924,6 +926,69 @@ describe('notifyAllUsers', () => {
       expect(buildCriticalNotificationMessage).toHaveBeenCalledWith(
         'TypeScript',
         expect.any(String)
+      );
+    });
+  });
+
+  describe('重要通知を出せない回の判定省略', () => {
+    afterEach(() => {
+      mockCanNotifyCritical.mockReturnValue(true);
+    });
+
+    it('就寝中・上限到達で重要通知を出せない回は detectCriticalTopic を呼ばない', async () => {
+      mockCanNotifyCritical.mockReturnValue(false);
+      const topicRepo = makeTopicRepo();
+      mockShouldNotifyNow.mockReturnValue({ notify: false, reason: 'sleeping' });
+      mockSelectNotificationsToSend.mockReturnValue({
+        criticalCharacterIds: [],
+        normalCharacterId: null,
+      });
+
+      const { notifyAllUsers } = await import('../../../src/usecases/notify.usecase.js');
+      await notifyAllUsers(makeParams({ topicRepo: topicRepo as never }));
+
+      expect(mockDetectCriticalTopic).not.toHaveBeenCalled();
+      // 候補の読み取りは平常通知の話題選びでも使うため、省略しない
+      expect(topicRepo.listWebFacts).toHaveBeenCalledTimes(1);
+      // 重要通知の候補なしとして shouldNotifyNow へ渡す
+      expect(mockShouldNotifyNow).toHaveBeenCalledWith(
+        expect.objectContaining({ criticalTopicId: undefined })
+      );
+    });
+
+    it('重要通知を出せる回は detectCriticalTopic を呼び、判定結果の保存を WEB fact へ書く', async () => {
+      mockCanNotifyCritical.mockReturnValue(true);
+      const topicRepo = {
+        ...makeTopicRepo(),
+        updateWebFactEscalationJudgment: jest.fn().mockResolvedValue(undefined),
+      };
+      mockDetectCriticalTopic.mockResolvedValue({ isCritical: false, topicId: null, factId: null });
+      mockShouldNotifyNow.mockReturnValue({ notify: false, reason: 'not_due' });
+      mockSelectNotificationsToSend.mockReturnValue({
+        criticalCharacterIds: [],
+        normalCharacterId: null,
+      });
+
+      const { notifyAllUsers } = await import('../../../src/usecases/notify.usecase.js');
+      await notifyAllUsers(makeParams({ topicRepo: topicRepo as never }));
+
+      expect(mockDetectCriticalTopic).toHaveBeenCalledTimes(1);
+      const passed = mockDetectCriticalTopic.mock.calls[0][0] as {
+        saveJudgment: (
+          fact: { userId: string; characterId: string; topicId: string; factId: string },
+          judgedOn: string,
+          eventDate: string | null
+        ) => Promise<void>;
+      };
+      await passed.saveJudgment(
+        { userId: 'u1', characterId: 'hiyori', topicId: 't1', factId: 'f1' },
+        '2026-06-07',
+        null
+      );
+      expect(topicRepo.updateWebFactEscalationJudgment).toHaveBeenCalledWith(
+        { userId: 'u1', characterId: 'hiyori', topicId: 't1', factId: 'f1' },
+        '2026-06-07',
+        null
       );
     });
   });

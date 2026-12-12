@@ -11,7 +11,7 @@ sources:
   - core/src/study/active-window.ts
   - core/src/usecases/acquire.usecase.ts
   - core/src/study/research-allowance.ts
-sources_hash: 5ca511188edf6e9c930d07dad3480c066f409c1d7b388c21b911223939eb390c
+sources_hash: 853ea5da70afb11dee855dfb267c38a4f1f791ff7581e96614cf871c96f9c771
 ---
 
 # ステータス API

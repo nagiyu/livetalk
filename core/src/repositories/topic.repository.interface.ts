@@ -92,4 +92,18 @@ export interface TopicRepository {
     key: WebFactKey,
     update: { observedAt: number; nextReview?: number }
   ): Promise<void>;
+
+  /**
+   * 重要通知の判定結果 (判定した日と、そのとき取り出した予定の日付) だけを更新する。
+   * 同じ日の再判定で LLM を呼ばないための記録で、他の属性には触れない。
+   * 対象が存在しなければ no-op。
+   *
+   * @param judgedOn 判定した日 (JST の YYYY-MM-DD)
+   * @param eventDate 取り出した予定の日付 (YYYY-MM-DD)。日付が無いときは null
+   */
+  updateWebFactEscalationJudgment(
+    key: WebFactKey,
+    judgedOn: string,
+    eventDate: string | null
+  ): Promise<void>;
 }

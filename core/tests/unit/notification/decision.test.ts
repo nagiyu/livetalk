@@ -1,6 +1,7 @@
 import { toJstDayStartMs } from '@nagiyu/common';
 import {
   shouldNotifyNow,
+  canNotifyCritical,
   computeNextEarliestAt,
   resolveNotifyMessageSinceMs,
   extractSessionStartTimes,
@@ -305,6 +306,58 @@ describe('countTodayNotifications', () => {
       makeNotifEvent('normal', boundary - 24 * 60 * 60 * 1000 - 1),
     ];
     expect(countTodayNotifications(events, 'normal', new Date(boundary - 1))).toBe(2);
+  });
+});
+
+describe('canNotifyCritical', () => {
+  it('睡眠中でなく今日の重要通知が上限未満なら true', () => {
+    expect(
+      canNotifyCritical({ lifecycle: AWAKE_LIFECYCLE, notificationEvents: [], now: NOW_DATE })
+    ).toBe(true);
+  });
+
+  it('睡眠中は false', () => {
+    expect(
+      canNotifyCritical({ lifecycle: SLEEPING_LIFECYCLE, notificationEvents: [], now: NOW_DATE })
+    ).toBe(false);
+  });
+
+  it('今日の重要通知が上限に達していたら false', () => {
+    const events = [makeNotifEvent('critical', todayStartMs() + 1000)];
+    expect(
+      canNotifyCritical({ lifecycle: AWAKE_LIFECYCLE, notificationEvents: events, now: NOW_DATE })
+    ).toBe(false);
+  });
+
+  it('昨日の重要通知と今日の平常通知は上限に数えない', () => {
+    const events = [
+      makeNotifEvent('critical', todayStartMs() - 1000),
+      makeNotifEvent('normal', todayStartMs() + 1000),
+    ];
+    expect(
+      canNotifyCritical({ lifecycle: AWAKE_LIFECYCLE, notificationEvents: events, now: NOW_DATE })
+    ).toBe(true);
+  });
+
+  it('shouldNotifyNow が重要通知を出す条件と一致する', () => {
+    const cases = [
+      { lifecycle: AWAKE_LIFECYCLE, events: [] as NotificationEventEntity[] },
+      { lifecycle: SLEEPING_LIFECYCLE, events: [] as NotificationEventEntity[] },
+      { lifecycle: AWAKE_LIFECYCLE, events: [makeNotifEvent('critical', todayStartMs() + 1000)] },
+    ];
+    for (const { lifecycle, events } of cases) {
+      const decision = shouldNotifyNow({
+        userMessages: [],
+        lifecycle,
+        notificationEvents: events,
+        criticalTopicId: 't1',
+        now: NOW_DATE,
+      });
+      const isCritical = decision.notify && decision.kind === 'critical';
+      expect(canNotifyCritical({ lifecycle, notificationEvents: events, now: NOW_DATE })).toBe(
+        isCritical
+      );
+    }
   });
 });
 
