@@ -71,7 +71,7 @@ export default function MemoryList({
         <Box key={group.topicId} data-testid="memory-topic-group">
           <Typography
             variant="subtitle2"
-            sx={{ mb: 1, color: 'text.secondary' }}
+            sx={{ mb: 1, color: 'text.secondary', overflowWrap: 'anywhere' }}
             data-testid="memory-topic-subject"
           >
             {group.subject}

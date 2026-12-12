@@ -3,6 +3,12 @@
 import { Box, Paper, Typography } from '@mui/material';
 import { getCharacterDisplay } from '@/lib/characters/client-profiles';
 
+/**
+ * 返答の改行を保ち、URL など空白の無い長い文字列も欄の幅で折り返す。
+ * `anywhere` は最小幅の計算にも効くため、親の幅を押し広げない。
+ */
+const TEXT_WRAP_SX = { whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' } as const;
+
 export interface ResponseDisplayProps {
   /**
    * キャラクターの応答テキスト。ストリーミング中は逐次更新される。null/空なら待機メッセージを表示。
@@ -37,7 +43,9 @@ export default function ResponseDisplay({ text, userText, characterId }: Respons
           <Typography variant="caption" color="text.secondary">
             あなた
           </Typography>
-          <Typography variant="body2">{userText}</Typography>
+          <Typography variant="body2" sx={TEXT_WRAP_SX}>
+            {userText}
+          </Typography>
         </Paper>
       )}
       {text && (
@@ -45,7 +53,9 @@ export default function ResponseDisplay({ text, userText, characterId }: Respons
           <Typography variant="caption" color="text.secondary">
             {shortName}
           </Typography>
-          <Typography variant="body2">{text}</Typography>
+          <Typography variant="body2" sx={TEXT_WRAP_SX}>
+            {text}
+          </Typography>
         </Paper>
       )}
     </Box>
