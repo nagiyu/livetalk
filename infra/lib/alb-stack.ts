@@ -87,6 +87,8 @@ export class LiveTalkAlbStack extends cdk.Stack {
     this.listener = this.loadBalancer.addListener('HttpListener', {
       port: 80,
       protocol: elbv2.ApplicationProtocol.HTTP,
+      // 既定の open: true は、セキュリティグループに任意の IP からの入りを足し、上の絞り込みを無効にする
+      open: false,
       defaultAction: elbv2.ListenerAction.forward([this.targetGroup]),
     });
 
