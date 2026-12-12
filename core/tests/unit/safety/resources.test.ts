@@ -5,7 +5,7 @@ describe('SAFETY_RESOURCES', () => {
     expect(SAFETY_RESOURCES).toHaveLength(4);
   });
 
-  it.each(['いのちの電話', 'よりそいホットライン', 'TELL Lifeline', '緊急時（救急・警察）'])(
+  it.each(['いのちの電話', 'よりそいホットライン', 'TELL Lifeline', '緊急時（救急）'])(
     '"%s" が含まれる',
     (name) => {
       const found = SAFETY_RESOURCES.find((r) => r.name === name);
@@ -25,7 +25,7 @@ describe('SAFETY_RESOURCES', () => {
   });
 
   it('緊急時リソースの phone は "119"', () => {
-    const emergency = SAFETY_RESOURCES.find((r) => r.name === '緊急時（救急・警察）');
+    const emergency = SAFETY_RESOURCES.find((r) => r.name === '緊急時（救急）');
     expect(emergency?.phone).toBe('119');
     expect(emergency?.url).toBeNull();
   });
