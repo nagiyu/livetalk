@@ -25,8 +25,8 @@ export interface ForgetSelfFactDeps {
  *      失敗し、同じ SELF fact で押し直されたときに、要約を作り直せるようにするため。
  *   2. 残った SELF/WEB fact と Topic.subject から canonicalSummary を LLM で再生成し、
  *      `putTopic`（`expectedUpdatedAt` 楽観ロック）で Topic META を更新する。
- *      Embedding/Care/Category/Subject は読み取った Topic の値を維持する
- *      （Embedding 更新は consolidation のみが行う）。
+ *      Embedding/Care/Category/Subject と依頼（RequestText/RequestedAt）は読み取った
+ *      Topic の値を維持する（Embedding 更新は consolidation のみが行う）。
  *   3. 書き込み競合（`OptimisticLockError`）時、または書き込み時に Topic が消えていた
  *      （`EntityNotFoundError`）ときは、Topic を再取得（re-read）して再生成からやり直す。
  *      最大 `maxRetries` 回試行し、尽きたら最後のエラーを throw する
@@ -83,7 +83,8 @@ export async function forgetSelfFact(key: SelfFactKey, deps: ForgetSelfFactDeps)
         canonicalSummary = result.canonicalSummary;
       }
 
-      // 2b. embedding/care/category/subject は既存 Topic の値を維持する
+      // 2b. embedding/care/category/subject と依頼（requestText/requestedAt）は既存 Topic の値を維持する
+      //     putTopic は Topic 全体の置き換えなので、渡さない項目は消える
       await topicRepository.putTopic(
         {
           userId: topic.userId,
@@ -94,6 +95,9 @@ export async function forgetSelfFact(key: SelfFactKey, deps: ForgetSelfFactDeps)
           category: topic.category,
           care: topic.care,
           embedding: topic.embedding,
+          ...(topic.requestText !== undefined && topic.requestedAt !== undefined
+            ? { requestText: topic.requestText, requestedAt: topic.requestedAt }
+            : {}),
         },
         { expectedUpdatedAt: topic.updatedAt }
       );
