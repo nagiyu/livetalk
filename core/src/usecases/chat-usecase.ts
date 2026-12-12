@@ -76,7 +76,11 @@ export interface ChatUseCaseParams {
   userText: string;
   character: CharacterDefinition;
   llmClient: ILLMClient;
-  voiceClient: IVoiceClient;
+  /**
+   * 音声合成クライアント。未指定なら合成せず、`sentence` イベントも出さない。
+   * 音声を使わない呼び出し元 (通話の頭脳) が、合成の失敗として記録・報告されずに済むようにする。
+   */
+  voiceClient?: IVoiceClient;
   messageRepository: MessageRepository;
   /** セーフティイベントリポジトリ。未指定時はセーフティログをスキップする */
   safetyEventRepository?: SafetyEventRepository;
@@ -125,11 +129,14 @@ function arrayBufferToBase64(buffer: ArrayBuffer): string {
 }
 
 async function synthesizeSentence(
-  voiceClient: IVoiceClient,
+  voiceClient: IVoiceClient | undefined,
   text: string,
   voice: VoiceConfig,
   index: number
 ): Promise<SynthesisResult> {
+  if (!voiceClient) {
+    return { index, text, audio: null, elapsedMs: 0 };
+  }
   const start = performance.now();
   try {
     const wav = await voiceClient.synthesize(text, voice);
@@ -151,7 +158,7 @@ async function synthesizeSentence(
  */
 async function* streamSafetyText(
   text: string,
-  voiceClient: IVoiceClient,
+  voiceClient: IVoiceClient | undefined,
   voice: VoiceConfig,
   options?: { emitText?: boolean }
 ): AsyncGenerator<ChatEvent> {

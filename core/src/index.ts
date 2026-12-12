@@ -22,6 +22,7 @@ export * from './safety/index.js';
 
 // Characters
 export * from './characters/index.js';
+export * from './live-call/index.js';
 
 // Sentence splitter
 export { SentenceBuffer } from './lib/sentence-splitter.js';

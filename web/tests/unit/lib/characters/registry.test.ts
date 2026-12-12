@@ -8,6 +8,7 @@ import {
   getRegisteredCharacterIds,
   hasCharacter,
   hasCharacterFor,
+  getLiveCallCharacter,
 } from '@/lib/characters/registry';
 import {
   AGEHA_LIVE_CHARACTER_ID,
@@ -184,5 +185,22 @@ describe('管理者だけのキャラクター (ageha-live)', () => {
     it('未登録の id は管理者でも false', () => {
       expect(hasCharacterFor(['livetalk-admin'], 'unknown')).toBe(false);
     });
+  });
+});
+
+describe('getLiveCallCharacter', () => {
+  it('管理者は通話できるキャラ (ageha-live) の定義と通話の設定を得る', () => {
+    const character = getLiveCallCharacter(['livetalk-admin'], 'ageha-live');
+    expect(character?.id).toBe('ageha-live');
+    expect(character?.liveCall).toEqual({ voice: 'harema' });
+  });
+
+  it('管理者でなければ null', () => {
+    expect(getLiveCallCharacter([], 'ageha-live')).toBeNull();
+  });
+
+  it('通話の設定を持たないキャラ・未登録の id は null', () => {
+    expect(getLiveCallCharacter(['livetalk-admin'], 'ageha')).toBeNull();
+    expect(getLiveCallCharacter(['livetalk-admin'], 'nobody')).toBeNull();
   });
 });

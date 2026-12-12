@@ -2,13 +2,14 @@
 sources:
   - web/src/app/api/chat/route.ts
   - web/src/app/api/chat/constants.ts
+  - web/src/app/api/chat/guard.ts
   - web/src/lib/server/consent.ts
   - core/src/usecases/chat-usecase.ts
   - core/src/study/knowledge-gate.ts
   - core/src/constants.ts
   - core/src/repositories/chat-guard-counting.ts
   - core/src/lib/chat-guard-window.ts
-sources_hash: 6f020e3447271e1196eccbeb07565e9e385f045864ceba0f2467729a4cba5dd7
+sources_hash: 1dcafc6335cdc2603949f53094b45d11d6c94f3d07a7d1bbe7da63f39c951677
 ---
 
 # チャット API
@@ -31,6 +32,7 @@ sources_hash: 6f020e3447271e1196eccbeb07565e9e385f045864ceba0f2467729a4cba5dd7
 
 - 成功は 200。`Content-Type: application/x-ndjson`、`Cache-Control: no-store`。本文は 1 行 1 イベントで、`text` が先に流れ、LLM が終わったあとに `sentence` が文の順に並び、最後に `done`
 - 流れが始まったあとの失敗は、状態を変えられないので `error` イベントで伝える
+- 同意・ロック・レートリミットの確認は、通話の頭脳 ([通話 API](./live.md)) と共通の関数で行う。ロックとレートの枠も共有する
 - 入力を確かめたあと、ロックとレートリミットより前に、利用者の[同意](../term/consent.md)が有効かを確かめる。有効でなければ断り、ロックもレートリミットも数えない。同意を読めないときは通さず、500 で返す
 - 同じ利用者の同時の呼び出しは 1 本まで。ロックは 600 秒で自動的に外れる
 - 呼び出しの回数は、1 分あたり 10 回、1 時間あたり 100 回まで。1 分、1 時間の順に、上限に達していなければ 1 つ数える。断った呼び出しは、どちらの窓も数えない (1 時間で断ったときは、数えた 1 分を戻す)

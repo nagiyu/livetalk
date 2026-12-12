@@ -14,15 +14,17 @@ sources:
   - core/src/research/web-search-usage.ts
   - core/src/safety/moderation.ts
   - core/src/openai-voice/openai-voice-client.ts
+  - core/src/live-call/constants.ts
+  - core/src/live-call/live-session-client.ts
   - core/src/lib/llm-retry.ts
   - web/src/lib/server/voice.ts
   - web/src/lib/server/safety.ts
-sources_hash: 38b1d470899daf2f278ff4e489d1d8402a24a2ae2fb0bfb98ce8acc80462b0b1
+sources_hash: cffed4c51fc82b14d1c3fbfb9eb56010e0f0fd72d10bf9038e921a39bd885dac
 ---
 
 # OpenAI の使い方
 
-LiveTalk が OpenAI の API をどう使うか。会話・要約・分類・Web 検索のモデルと推論の強さ、Structured Outputs、埋め込み、Moderation、音声合成 (Realtime API)。API キーは[シークレット](./secrets.md)の OpenAI API キーで、環境変数 `OPENAI_API_KEY` で渡される ([Web の実行環境](./web-runtime.md)、[バッチの実行環境](./batch-runtime.md))。
+LiveTalk が OpenAI の API をどう使うか。会話・要約・分類・Web 検索のモデルと推論の強さ、Structured Outputs、埋め込み、Moderation、音声合成 (Realtime API)、通話 (GPT-Live)。API キーは[シークレット](./secrets.md)の OpenAI API キーで、環境変数 `OPENAI_API_KEY` で渡される ([Web の実行環境](./web-runtime.md)、[バッチの実行環境](./batch-runtime.md))。
 
 ## モデルと推論の強さ
 
@@ -37,6 +39,7 @@ LiveTalk が OpenAI の API をどう使うか。会話・要約・分類・Web 
 | 埋め込み | `text-embedding-3-small` (1,536 次元) | - | 話題の想起 (Web)、集約 (バッチ) |
 | Moderation | `omni-moderation-latest` | - | チャットの応答の検査 |
 | 音声合成 | `gpt-realtime-2.1-mini` (声は `marin`) | - | 音声が OpenAI のキャラクター ([キャラクター](../term/character.md)) |
+| 通話 | `gpt-live-1.1` (声は `harema`) | - | [通話 API](../api/live.md) |
 
 - 呼び出しには Responses API を使う (`responses.create` と `responses.parse`)。SDK の自動の再試行は切り (`maxRetries: 0`)、アプリ側で一元的に再試行する
 - 各用途の使用量 (トークン数) は、構造化ログ `[llm-usage]` に出る (nagiyu/nagiyu-common の `docs/llm-usage.md`)。Web 検索の回数は `[web-search-usage] Web 検索回数` に出る
@@ -90,12 +93,34 @@ OpenAI の音声を使うキャラクターは、Realtime API (WebSocket) で合
 - 呼び出しは `response.create` の `conversation: none` (会話の履歴に残さない) で行う
 - OpenAI の音声のクライアントは、API キーがあるときだけ、最初に使うときに作る。キーがない環境でも、VOICEVOX のキャラクターは動く
 
+## 通話 (GPT-Live)
+
+通話で話すキャラクターは、全二重の音声会話モデル GPT-Live で話す。音声の入出力は、ブラウザと OpenAI のあいだを WebRTC で直接流れる。サーバーは、セッションを作ることと、会話の中身 (頭脳) を返すことだけをする ([通話 API](../api/live.md))。
+
+| 項目 | 値 |
+|---|---|
+| モデル | `gpt-live-1.1` |
+| 声 | 日本語の声は `harema` (女性) と `shida` (男性)。キャラクターごとに決める (今は `harema`)。セッションの開始後は変えられない |
+| セッションの作成 | サーバーが API キーで `POST /v1/live/sessions` を呼ぶ。ブラウザの SDP offer を渡し、SDP answer を受ける |
+| 推論の止め方 | `wake_policy` は `speech`、`idle_timeout_s` は 20 秒。無音が続くと推論を止め (standby)、話し始めると再開する (active) |
+| 頼み (delegation) | `client` モード。GPT-Live が内容のある返事を頼むと、データチャネル `oai-events` に `session.delegation.created` が届く |
+| 自動の相槌 | `acknowledgement_delay_ms` は 600。頼みの結果が返るまでに、GPT-Live が相槌を打つまでの待ち時間 |
+| 料金 | 通話 1 分あたり active が 0.05 ドル、standby が 0.02 ドル。セッションの作成時に 15 秒分が先に課金される |
+
+- `client` モードの `session.delegation.created` に、利用者の言葉は入っていない。画面が `session.input_transcript.delta` を溜めて、頼む文を作る。結果は `session.commentary.append` (1 回 500 トークンまで。GPT-Live が言い換える)、`session.thinking.append`、`session.instructions.append` で返す
+- 使った秒数は、`session.usage.updated` の累計 `usage.seconds` で分かる。通話の終わりに、画面が計測を送り、ログ `[live-usage]` に費用の見積もりが出る
+- SDK の自動の再試行は切る。セッションの作成を繰り返すと、セッションが二重に作られて課金されるため
+- 使用量のログは、頭脳のトークン (`[llm-usage]`) と、通話の秒数 (`[live-usage]`) で分かれる
+
 ## 利用額の上限
 
 OpenAI の利用額そのものの上限は、AWS や CDK では決められない。OpenAI のコンソール (外部のサービス) で、人が設定する。値はここに写さない。LiveTalk 側の保護は、利用者ごとのチャットの回数の制限と同時実行のロックで、これは[チャット API](../api/chat.md)にある。
 
 ## 理由
 
+- **ブラウザに鍵を渡さず、SDP をサーバーが中継する**。GPT-Live のセッションは、ブラウザに一時的な認証情報を渡して、ブラウザから作らせる方式もある。採らないのは、ブラウザが好きなモデル・声・指示・安全識別子でセッションを作れてしまい、権限と同意の確認、設定の固定をサーバーで行えなくなるため。サーバーが API キーで作れば、設定はサーバーに固定でき、音声はサーバーを通らないので、遅延も増えない
+- **頼みは `client` モードにする**。頼みの結果を、サーバーの別のモデル (Responses) に任せる方式もある。採らないのは、LiveTalk には、想起・知識ゲート・セーフティ・会話の保存を持つ頭脳 (チャットの処理) がすでにあり、それを通話でもそのまま使うため。結果は画面が頭脳から受け取って返す
+- **wake_policy で推論を止める**。standby の単価は active の 4 割で、無音のあいだの費用を抑えるため
 - 会話・要約・分類・Web 検索を、1 つのモデル (`gpt-5.6-luna`) にそろえる。このモデルは、Structured Outputs・関数呼び出し・Web 検索・画像入力のすべてを、全用途で使える。用途ごとにモデルを分けず、推論の強さで差を付ける。推論のトークンは出力として課金されるので、構造化抽出のような推論の要らない用途では推論を切る
 - 推論の強さは、dev 環境での実測 (251 呼び出し) をもとに決めている
     - 会話は `low`。推論は実際に出ていて (出力に対する推論の比率が 40.5%、推論のトークンの中央値が 36)、`none` にはしない。ストリーミングの最初のトークンまでの遅延にも、推論の強さが効く。`low` にしたあとの dev の実測 (5 件) では、推論が 0 トークンだった。サンプルが少なく、長い文脈では出うるので `low` を保つ
