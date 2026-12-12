@@ -57,14 +57,24 @@ describe('LiveTalkAlbStack', () => {
     template.resourcePropertiesCountIs('AWS::ElasticLoadBalancingV2::Listener', { Port: 443 }, 0);
   });
 
-  it('Security Group が 80 / 443 の inbound を許可する', () => {
+  // プレフィックスリストのルールは、CIDR と違ってセキュリティグループの中に並ばず、別のリソースになる
+  it('Security Group は CloudFront のオリジン向けのプレフィックスリストからの 80 だけを許可する', () => {
+    const template = synth('dev');
+    template.resourceCountIs('AWS::EC2::SecurityGroupIngress', 1);
+    template.hasResourceProperties('AWS::EC2::SecurityGroupIngress', {
+      FromPort: 80,
+      ToPort: 80,
+      IpProtocol: 'tcp',
+      SourcePrefixListId: 'pl-3b927c52',
+      GroupId: Match.objectLike({ 'Fn::GetAtt': Match.arrayWith(['GroupId']) }),
+    });
+  });
+
+  it('Security Group は任意の IP からの入りを許可しない', () => {
     const template = synth('dev');
     template.hasResourceProperties('AWS::EC2::SecurityGroup', {
       GroupName: 'nagiyu-livetalk-alb-sg-dev',
-      SecurityGroupIngress: Match.arrayWith([
-        Match.objectLike({ FromPort: 80, ToPort: 80, IpProtocol: 'tcp' }),
-        Match.objectLike({ FromPort: 443, ToPort: 443, IpProtocol: 'tcp' }),
-      ]),
+      SecurityGroupIngress: Match.absent(),
     });
   });
 
