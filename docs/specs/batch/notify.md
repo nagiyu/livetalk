@@ -10,7 +10,7 @@ sources:
   - core/src/study/active-window.ts
   - core/src/study/freshness-check.ts
   - core/src/constants.ts
-sources_hash: 9796703287f2f1fce6f1efbbf97c29bc3814d89f43193a1c031950f21a9aefce
+sources_hash: 9088a2c691c920cd1f30a2fd0d362ebd97a945c2d878821e2ca157fa0496bda8
 ---
 
 # 通知バッチ (notify)

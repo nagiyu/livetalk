@@ -11,8 +11,10 @@ export interface ExplorationAnglePromptInput {
   selfFactTexts: readonly string[];
   /** すでに知っている Web 由来の事実の本文 (新しい側) */
   knownWebFactTexts: readonly string[];
-  /** 最近探索した角度 (Web 検索のクエリ) */
+  /** この起点で最近探索した角度 (Web 検索のクエリ) */
   recentAngles: readonly string[];
+  /** ほかの起点で最近探索した角度。似た話題が別の起点に分かれていても、同じ検索を重ねないために渡す */
+  otherRecentAngles: readonly string[];
   /** 今日の日付。年を含むクエリを作れるようにするために渡す */
   today: Date;
 }
@@ -27,6 +29,8 @@ function bulletList(items: readonly string[]): string {
  * 外れてもよい前提にして、利用者がまだ知らなさそうな周辺の話題を選ばせる。
  * 同じ話題の「最新情報」を繰り返し取ってくるだけにならないよう、
  * 既知の事実と最近の角度を渡して重ならないようにさせる。
+ * ほかの起点の角度も渡すのは、似た話題が別の Topic に分かれていると、起点ごとの角度だけでは
+ * 同じ検索を日をまたいで重ねてしまうためである。
  */
 export function buildExplorationAnglePrompt(input: ExplorationAnglePromptInput): ChatMessage[] {
   const system = [
@@ -34,7 +38,7 @@ export function buildExplorationAnglePrompt(input: ExplorationAnglePromptInput):
     '',
     '# 選び方',
     '- 起点の話題そのものの最新情報ではなく、そこから一歩広げた周辺を選びます。例: 関連するイベント・ライブ、新作、関わる人物、派生の話題。',
-    '- 「すでに知っている事実」と「最近探索した角度」に重ならないものを選びます。',
+    '- 「すでに知っている事実」「最近探索した角度」「ほかの話題で最近探索した角度」に重ならないものを選びます。年や季節など一部の語だけを替えたものも、重なるものとみなします。',
     '- 利用者がまだ知らなさそうな観点を選びます。外れてもかまいません。会話のネタになればよいです。',
     '- 「利用者の発言から得た事実」は、角度を選ぶ手がかりです。センシティブな内容 (病気・家族・恋愛・お金など) には踏み込まず、趣味・関心の範囲で広げます。',
     '- 起点が気分・体調・悩み (憂鬱、眠気、疲れなど) のときは、その解決策や公的な情報には広げず、気分転換になる軽い話題 (楽しみになるイベント、ちょっとしたご褒美、季節の楽しみなど) へ広げます。説教っぽくならないようにします。例: 「仕事が憂鬱」なら「仕事帰り ご褒美スイーツ 2026」。',
@@ -52,6 +56,7 @@ export function buildExplorationAnglePrompt(input: ExplorationAnglePromptInput):
     `# 利用者の発言から得た事実\n${bulletList(input.selfFactTexts)}`,
     `# すでに知っている事実\n${bulletList(input.knownWebFactTexts)}`,
     `# 最近探索した角度\n${bulletList(input.recentAngles)}`,
+    `# ほかの話題で最近探索した角度\n${bulletList(input.otherRecentAngles)}`,
   ].join('\n\n');
 
   return [

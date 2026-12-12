@@ -2,7 +2,7 @@
 sources:
   - core/src/study/active-window.ts
   - core/src/constants.ts
-sources_hash: fdc51aea8441cbf7311565f1ade4bb09a0c0066de3c126246a934fdd91d88fe2
+sources_hash: 6a80180c7abc4543a6497e4cef878840971424ae45eaa6850a272cd7d2b858f2
 ---
 
 # 勉強の停止 (3 日ルール)

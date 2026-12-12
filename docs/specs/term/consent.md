@@ -6,7 +6,7 @@ sources:
   - web/src/lib/server/consent.ts
   - web/src/lib/consent/notice.ts
   - web/src/lib/legal/revisions.ts
-sources_hash: 7b7d16fbaecbe6a16c929b1bee25d021591d90e32e2fade5018bf5258e959a26
+sources_hash: 7817018547a97f38f3597e3545ad59fded14dbc3acb80357ba5136b2130c0296
 ---
 
 # 同意

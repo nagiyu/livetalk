@@ -3,7 +3,7 @@ sources:
   - web/src/app/api/messages/route.ts
   - web/src/app/api/messages/constants.ts
   - core/src/constants.ts
-sources_hash: 1f3a350dd5c9e7b0defdbfd6133443fba0dbd063b2467eb27cd9e87f6ee88f50
+sources_hash: c7ad702a8383f470e197344495d83d41877ddf3deda0dddd5c7e156dca1b5f05
 ---
 
 # メッセージ API
