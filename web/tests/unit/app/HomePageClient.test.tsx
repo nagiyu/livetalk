@@ -63,7 +63,10 @@ jest.mock('next-auth/react', () => ({
 jest.mock('next/navigation', () => ({
   useSearchParams: jest.fn(() => ({
     get: jest.fn().mockReturnValue(null),
+    has: jest.fn().mockReturnValue(false),
   })),
+  useRouter: jest.fn(() => ({ replace: jest.fn() })),
+  usePathname: jest.fn(() => '/'),
 }));
 
 // オンボーディング判定をスタブ化

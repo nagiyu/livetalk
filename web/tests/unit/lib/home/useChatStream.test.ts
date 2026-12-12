@@ -105,6 +105,36 @@ describe('useChatStream', () => {
     });
   });
 
+  describe('キャラの切り替え', () => {
+    it('characterId が変わると、発言・応答・エラーを消す', async () => {
+      global.fetch = jest.fn().mockResolvedValue({
+        ok: true,
+        body: makeNdjsonStream([
+          { type: 'text', delta: 'こんにちは' },
+          { type: 'error', message: 'x' },
+        ]),
+        status: 200,
+      });
+      const { result, rerender } = renderHook(
+        ({ characterId }: { characterId: string }) => useChatStream(makeDeps({ characterId })),
+        { initialProps: { characterId: 'hiyori' } }
+      );
+
+      await act(async () => {
+        await result.current.handleSubmit('テスト');
+      });
+      await waitFor(() => expect(result.current.responseText).toBe('こんにちは'));
+      expect(result.current.userText).toBe('テスト');
+      expect(result.current.errorMessage).toBe(CHAT_ERROR_MESSAGES.GENERIC);
+
+      rerender({ characterId: 'ageha' });
+
+      expect(result.current.userText).toBeNull();
+      expect(result.current.responseText).toBeNull();
+      expect(result.current.errorMessage).toBeNull();
+    });
+  });
+
   describe('handleSubmit: 状態リセット', () => {
     it('送信時に setPhase("loading") が呼ばれる', async () => {
       global.fetch = jest.fn().mockResolvedValue({

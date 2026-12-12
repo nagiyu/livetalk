@@ -1,6 +1,13 @@
 'use client';
 
-import { type Dispatch, type SetStateAction, useCallback, useRef, useState } from 'react';
+import {
+  type Dispatch,
+  type SetStateAction,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 import type { LifecycleState, SafetyResource } from '@nagiyu/livetalk-core';
 import { reportClientError } from '../client-logger';
 import type { ChatPhase } from './types';
@@ -127,6 +134,15 @@ export function useChatStream(deps: UseChatStreamDeps): UseChatStreamResult {
 
   const abortControllerRef = useRef<AbortController | null>(null);
   const sentenceReceivedRef = useRef(0);
+
+  // 会話の欄は、表示名だけを今のキャラから取る。前のキャラの発言・応答・エラーを残すと、
+  // 前のキャラの応答が切り替え先の名前で出るので、キャラが変わったら消す。
+  // 切り替えは待機中にしかできないため、送信の途中の応答と取り合うことはない。
+  useEffect(() => {
+    setUserText(null);
+    setResponseText(null);
+    setErrorMessage(null);
+  }, [characterId]);
 
   const closeSafety = useCallback(() => {
     setSafetyOpen(false);
