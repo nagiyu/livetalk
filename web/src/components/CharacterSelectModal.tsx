@@ -19,7 +19,6 @@ import {
   getCharacterDisplay,
   getCharacterModel,
   getCharacterVoice,
-  getRegisteredProfileIds,
 } from '@/lib/characters/client-profiles';
 
 export interface CharacterSelectModalProps {
@@ -31,10 +30,10 @@ const DIALOG_TITLE_ID = 'character-select-modal-title';
 
 /**
  * キャラクターを選択するモーダル。
- * 登録済みキャラクターをラジオボタンで一覧表示し、決定ボタンで切り替える。
+ * この利用者が使えるキャラクターをラジオボタンで一覧表示し、決定ボタンで切り替える。
  */
 export default function CharacterSelectModal({ open, onClose }: CharacterSelectModalProps) {
-  const { characterId, setCharacterId } = useCharacter();
+  const { characterId, setCharacterId, availableCharacterIds } = useCharacter();
   const [selected, setSelected] = useState<string>(characterId);
 
   // モーダルが開いたとき、または characterId が変化したときにローカル state を同期する
@@ -53,8 +52,6 @@ export default function CharacterSelectModal({ open, onClose }: CharacterSelectM
     onClose();
   };
 
-  const profileIds = getRegisteredProfileIds();
-
   return (
     <Dialog
       open={open}
@@ -71,7 +68,7 @@ export default function CharacterSelectModal({ open, onClose }: CharacterSelectM
           onChange={(e) => setSelected(e.target.value)}
           aria-label="キャラクター選択"
         >
-          {profileIds.map((id) => {
+          {availableCharacterIds.map((id) => {
             const display = getCharacterDisplay(id);
             const description = getCharacterDescription(id);
             const model = getCharacterModel(id);

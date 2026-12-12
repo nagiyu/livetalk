@@ -6,14 +6,17 @@ import {
   getCharacterDisplay,
   getCharacterModel,
   getCharacterVoice,
-  getRegisteredProfileIds,
+  getAvailableProfileIds,
 } from '@/lib/characters/client-profiles';
+
+const ADMIN_ROLE = 'livetalk-admin';
 
 // CharacterContext をモック化する
 const mockSetCharacterId = jest.fn();
 const mockUseCharacter = jest.fn(() => ({
   characterId: 'hiyori',
   setCharacterId: mockSetCharacterId,
+  availableCharacterIds: getAvailableProfileIds(['livetalk-admin']),
 }));
 
 jest.mock('@/lib/characters/CharacterContext', () => ({
@@ -28,7 +31,7 @@ describe('CharacterSelectModal', () => {
   describe('表示', () => {
     it('open=true のとき登録済みキャラクターの displayName が表示される', () => {
       render(<CharacterSelectModal open={true} onClose={jest.fn()} />);
-      const ids = getRegisteredProfileIds();
+      const ids = getAvailableProfileIds([ADMIN_ROLE]);
       for (const id of ids) {
         const displayName = getCharacterDisplay(id).displayName;
         expect(screen.getByText(displayName)).toBeInTheDocument();
@@ -37,7 +40,7 @@ describe('CharacterSelectModal', () => {
 
     it('open=true のとき登録済みキャラクターの description が表示される', () => {
       render(<CharacterSelectModal open={true} onClose={jest.fn()} />);
-      const ids = getRegisteredProfileIds();
+      const ids = getAvailableProfileIds([ADMIN_ROLE]);
       for (const id of ids) {
         const desc = getCharacterDescription(id);
         expect(screen.getByText(desc)).toBeInTheDocument();
@@ -46,11 +49,16 @@ describe('CharacterSelectModal', () => {
 
     it('open=true のとき各キャラクターのモデル・音声属性が表示される', () => {
       render(<CharacterSelectModal open={true} onClose={jest.fn()} />);
-      for (const id of getRegisteredProfileIds()) {
+      for (const id of getAvailableProfileIds([ADMIN_ROLE])) {
         const model = getCharacterModel(id);
         const voice = getCharacterVoice(id);
-        expect(screen.getByText(`モデル：${model.engine}「${model.name}」`)).toBeInTheDocument();
-        expect(screen.getByText(`音声：${voice.engine}「${voice.name}」`)).toBeInTheDocument();
+        // アゲハと通話の試作はモデルが同じなので、同じ文言が複数出ることがある
+        expect(
+          screen.getAllByText(`モデル：${model.engine}「${model.name}」`).length
+        ).toBeGreaterThan(0);
+        expect(
+          screen.getAllByText(`音声：${voice.engine}「${voice.name}」`).length
+        ).toBeGreaterThan(0);
       }
     });
 
@@ -132,5 +140,25 @@ describe('CharacterSelectModal', () => {
       const dialog = screen.getByRole('dialog');
       expect(dialog).toHaveAttribute('aria-labelledby');
     });
+  });
+});
+
+describe('CharacterSelectModal の管理者限定', () => {
+  it('管理者でない利用者の一覧には、管理者だけのキャラが出ない', () => {
+    mockUseCharacter.mockReturnValueOnce({
+      characterId: 'hiyori',
+      setCharacterId: mockSetCharacterId,
+      availableCharacterIds: getAvailableProfileIds([]),
+    });
+    render(<CharacterSelectModal open={true} onClose={jest.fn()} />);
+    expect(
+      screen.queryByText(getCharacterDisplay('ageha-live').displayName)
+    ).not.toBeInTheDocument();
+    expect(screen.getByText(getCharacterDisplay('ageha').displayName)).toBeInTheDocument();
+  });
+
+  it('管理者の一覧には、管理者だけのキャラが出る', () => {
+    render(<CharacterSelectModal open={true} onClose={jest.fn()} />);
+    expect(screen.getByText(getCharacterDisplay('ageha-live').displayName)).toBeInTheDocument();
   });
 });

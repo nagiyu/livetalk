@@ -327,6 +327,27 @@ describe('POST /api/chat', () => {
       expect(json.message).toBe(CHAT_ERROR_MESSAGES.INVALID_REQUEST);
     });
 
+    it('管理者でない利用者が管理者だけのキャラを指定すると 400 INVALID_REQUEST を返す', async () => {
+      const res = await POST(buildRequest({ text: 'こんにちは', characterId: 'ageha-live' }));
+      expect(res.status).toBe(400);
+      const json = await res.json();
+      expect(json.message).toBe(CHAT_ERROR_MESSAGES.INVALID_REQUEST);
+      expect(mockRunChatUseCase).not.toHaveBeenCalled();
+    });
+
+    it('管理者は管理者だけのキャラで話せる', async () => {
+      mockGetSession.mockResolvedValue({
+        ...validSession,
+        user: { ...validSession.user, roles: ['livetalk-admin'] },
+      });
+      const res = await POST(buildRequest({ text: 'こんにちは', characterId: 'ageha-live' }));
+      expect(res.status).toBe(200);
+      await readNDJSONStream(res);
+      expect(mockRunChatUseCase).toHaveBeenCalledWith(
+        expect.objectContaining({ characterId: 'ageha-live' })
+      );
+    });
+
     it('characterId が数値型のリクエストは 400 INVALID_REQUEST', async () => {
       const res = await POST(buildRequest({ text: 'hello', characterId: 123 }));
       expect(res.status).toBe(400);

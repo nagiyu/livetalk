@@ -129,6 +129,25 @@ describe('GET /api/memory', () => {
     expect(res.status).toBe(400);
   });
 
+  it('管理者でない利用者が管理者だけのキャラを指定すると 400', async () => {
+    mockGetSession.mockResolvedValue(session);
+    mockGetTopicRepository.mockReturnValue(makeRepo());
+    const res = await GET(req('http://localhost/api/memory?characterId=ageha-live'));
+    expect(res.status).toBe(400);
+  });
+
+  it('管理者は管理者だけのキャラの記憶を取得できる', async () => {
+    mockGetSession.mockResolvedValue({
+      ...session,
+      user: { ...session.user, roles: ['livetalk-admin'] },
+    });
+    const listTopicHeaders = jest.fn(async () => []);
+    mockGetTopicRepository.mockReturnValue(makeRepo({ listTopicHeaders }));
+    const res = await GET(req('http://localhost/api/memory?characterId=ageha-live'));
+    expect(res.status).toBe(200);
+    expect(listTopicHeaders).toHaveBeenCalledWith('u1', 'ageha-live');
+  });
+
   it('DB エラーは 500', async () => {
     const spy = jest.spyOn(console, 'error').mockImplementation(() => {});
     mockGetSession.mockResolvedValue(session);

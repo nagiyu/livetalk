@@ -4,7 +4,7 @@ import { DEFAULT_CHARACTER_ID, createNoteRepository } from '@nagiyu/livetalk-cor
 import { getSession } from '@/lib/server/session';
 import { withApiErrorReporting } from '@/lib/server/api-error-reporting';
 import { sortNotes, toNoteListItem } from '@/lib/notes/serializer';
-import { hasCharacter } from '@/lib/characters/registry';
+import { hasCharacterFor } from '@/lib/characters/registry';
 import { NOTE_ERROR_MESSAGES } from './constants';
 
 /**
@@ -21,7 +21,7 @@ export const GET = withApiErrorReporting(
   withAuth(getSession, null, async (session, request: Request) => {
     const url = new URL(request.url);
     const characterId = url.searchParams.get('characterId') || DEFAULT_CHARACTER_ID;
-    if (!hasCharacter(characterId)) {
+    if (!hasCharacterFor(session.user.roles, characterId)) {
       return NextResponse.json(
         { error: 'INVALID_CHARACTER', message: NOTE_ERROR_MESSAGES.INVALID_CHARACTER },
         { status: 400 }

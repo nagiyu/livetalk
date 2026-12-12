@@ -8,7 +8,7 @@ sources:
   - core/src/constants.ts
   - core/src/repositories/chat-guard-counting.ts
   - core/src/lib/chat-guard-window.ts
-sources_hash: f8e977ba162cd567e097b7b064d0ffe02109bd5b560d049c0c878680e0fd31dd
+sources_hash: 6f020e3447271e1196eccbeb07565e9e385f045864ceba0f2467729a4cba5dd7
 ---
 
 # チャット API
@@ -26,7 +26,7 @@ sources_hash: f8e977ba162cd567e097b7b064d0ffe02109bd5b560d049c0c878680e0fd31dd
 | 項目 | 条件 |
 |---|---|
 | `text` | 必須。前後の空白を除いて 1〜200 文字 |
-| `characterId` | 任意。登録のある[キャラクター](../term/character.md)。省略すると `hiyori` |
+| `characterId` | 任意。登録のある[キャラクター](../term/character.md)で、その利用者が使えるもの。省略すると `hiyori` |
 | `knowledgeId` | 任意の文字列。受け取るが使わない |
 
 - 成功は 200。`Content-Type: application/x-ndjson`、`Cache-Control: no-store`。本文は 1 行 1 イベントで、`text` が先に流れ、LLM が終わったあとに `sentence` が文の順に並び、最後に `done`
@@ -71,7 +71,7 @@ flowchart TD
 
 | 条件 | 状態 | `error` |
 |---|---|---|
-| 本文が JSON のオブジェクトでない、`text` が文字列でない、`characterId` が登録外 | 400 | `INVALID_REQUEST` |
+| 本文が JSON のオブジェクトでない、`text` が文字列でない、`characterId` が登録外、または使えない | 400 | `INVALID_REQUEST` |
 | `text` が空 (空白のみ) | 400 | `EMPTY_TEXT` |
 | `text` が 200 文字を超える | 400 | `TEXT_TOO_LONG` |
 | [同意](../term/consent.md)が有効でない (記録がない、規約・プライバシーポリシーの版が古い、18 歳以上の自己申告がない) | 403 | `CONSENT_REQUIRED` |

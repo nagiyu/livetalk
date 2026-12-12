@@ -3,7 +3,7 @@ sources:
   - infra/lib/cloudfront-stack.ts
   - web/src/lib/characters/client-profiles.ts
   - web/src/app/layout.tsx
-sources_hash: 4b65e844d8cfd5fc8cc623fb513d1c12867b7482984326cff371d02257fae0a2
+sources_hash: 43c9ed55dfb26707d0f59416c4ef3f6115dcc06cfe59c966e9ff2b53eb972299
 ---
 
 # CloudFront の配信とアセット
@@ -97,6 +97,7 @@ Web の公開の入口になる CloudFront のディストリビューション�
 | `/assets/characters/ageha/sprite/mouth-open.png`、`mouth-closed.png` | `characters/ageha/sprite/mouth-open.png`、`mouth-closed.png` | 開いた口、閉じた口 |
 
 - Live2D のモデルは、`model3.json` が、同じディレクトリの moc3・テクスチャ・モーションなどを相対パスで参照する ([Live2D の形式](https://docs.live2d.com/en/cubism-sdk-manual/model-settings-model3-json/))。そのため、`model3.json` だけでなく、`runtime/` のディレクトリを、構成を保ったまま丸ごと置く
+- 通話の試作 (`ageha-live`) は、アゲハと同じパーツを指す。置くものは増えない
 - パスは、`client-profiles.ts` のキャラクターの登録と、`layout.tsx` の Cubism Core の読み込みが決める。キャラクターを足すときは、そのパスに合わせてバケットに置く
 - `/assets/*` は `CACHING_OPTIMIZED` でキャッシュされる。同じキーのファイルを置き換えるときは、CloudFront のキャッシュに古いものが残りうるので、置き換えたあとに無効化する (下の「手順」)
 

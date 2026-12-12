@@ -7,13 +7,15 @@ import {
   getCharacterDefinition,
   getRegisteredCharacterIds,
   hasCharacter,
+  hasCharacterFor,
 } from '@/lib/characters/registry';
 import {
+  AGEHA_LIVE_CHARACTER_ID,
   DEFAULT_CLIENT_CHARACTER_ID,
   getCharacterDisplay,
   hasCharacterProfile,
 } from '@/lib/characters/client-profiles';
-import { DEFAULT_CHARACTER_ID } from '@nagiyu/livetalk-core';
+import { DEFAULT_CHARACTER_ID, agehaLive } from '@nagiyu/livetalk-core';
 
 describe('キャラクターレジストリ', () => {
   describe('getCharacterEntry', () => {
@@ -147,6 +149,40 @@ describe('キャラクターレジストリ', () => {
         const coreDefinition = getCharacterDefinition(id);
         expect(clientDisplay.displayName).toBe(coreDefinition.displayName);
       }
+    });
+  });
+});
+
+describe('管理者だけのキャラクター (ageha-live)', () => {
+  it('core の ID とクライアントの ID が一致する', () => {
+    expect(AGEHA_LIVE_CHARACTER_ID).toBe(agehaLive.id);
+  });
+
+  it('定義とプロファイルの表示名が一致する', () => {
+    expect(getCharacterDisplay(agehaLive.id).displayName).toBe(agehaLive.displayName);
+  });
+
+  it('登録済みである', () => {
+    expect(hasCharacter('ageha-live')).toBe(true);
+    expect(getCharacterEntry('ageha-live').render.renderer).toBe('sprite');
+  });
+
+  describe('hasCharacterFor', () => {
+    it('管理者でなければ false', () => {
+      expect(hasCharacterFor([], 'ageha-live')).toBe(false);
+    });
+
+    it('管理者なら true', () => {
+      expect(hasCharacterFor(['livetalk-admin'], 'ageha-live')).toBe(true);
+    });
+
+    it('通常のキャラは管理者でなくても true', () => {
+      expect(hasCharacterFor([], 'hiyori')).toBe(true);
+      expect(hasCharacterFor([], 'ageha')).toBe(true);
+    });
+
+    it('未登録の id は管理者でも false', () => {
+      expect(hasCharacterFor(['livetalk-admin'], 'unknown')).toBe(false);
     });
   });
 });

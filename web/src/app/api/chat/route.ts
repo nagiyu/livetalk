@@ -17,7 +17,7 @@ import {
   createSafetyEventRepository,
   createStudyTopicRepository,
 } from '@nagiyu/livetalk-core';
-import { getCharacterDefinition, hasCharacter } from '@/lib/characters/registry';
+import { getCharacterDefinition, hasCharacterFor } from '@/lib/characters/registry';
 import { getConsentStatus } from '@/lib/server/consent';
 import { getSession } from '@/lib/server/session';
 import { errorReporter, withApiErrorReporting } from '@/lib/server/api-error-reporting';
@@ -94,7 +94,7 @@ export const POST = withApiErrorReporting(
     const text = body.text.trim();
     const characterId = body.characterId ?? DEFAULT_CHARACTER_ID;
 
-    if (!hasCharacter(characterId)) {
+    if (!hasCharacterFor(session.user.roles, characterId)) {
       return NextResponse.json(
         { error: 'INVALID_REQUEST', message: CHAT_ERROR_MESSAGES.INVALID_REQUEST },
         { status: 400 }

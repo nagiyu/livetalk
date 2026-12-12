@@ -13,6 +13,9 @@ import {
   getCharacterVoice,
   getRegisteredProfileIds,
   hasCharacterProfile,
+  canUseCharacter,
+  getAvailableProfileIds,
+  AGEHA_LIVE_CHARACTER_ID,
 } from '@/lib/characters/client-profiles';
 import { LIVETALK_LICENSE_TEXT } from '@/lib/legal/terms-data';
 
@@ -331,5 +334,67 @@ describe('getCharacterLicenseText', () => {
     const profile = getCharacterClientProfile(DEFAULT_CLIENT_CHARACTER_ID);
     expect(typeof profile.licenseText).toBe('string');
     expect(profile.licenseText.length).toBeGreaterThan(0);
+  });
+});
+
+describe('管理者だけのキャラクター (ageha-live)', () => {
+  const ADMIN = ['livetalk-admin'];
+
+  it('プロファイルが登録され、adminOnly である', () => {
+    expect(hasCharacterProfile(AGEHA_LIVE_CHARACTER_ID)).toBe(true);
+    expect(getCharacterClientProfile(AGEHA_LIVE_CHARACTER_ID).adminOnly).toBe(true);
+  });
+
+  it('表示名・短縮名・説明・声の属性が決めた値である', () => {
+    const profile = getCharacterClientProfile(AGEHA_LIVE_CHARACTER_ID);
+    expect(profile.display).toEqual({
+      displayName: '早瀬アゲハ (通話の試作)',
+      shortName: 'アゲハ (通話)',
+    });
+    expect(profile.description).toBe('通話で話す試作のキャラ。管理者だけに見える。');
+    expect(profile.voice).toEqual({ engine: 'OpenAI GPT-Live', name: 'harema' });
+  });
+
+  it('描画とライセンスはアゲハと同じである', () => {
+    const live = getCharacterClientProfile(AGEHA_LIVE_CHARACTER_ID);
+    const ageha = getCharacterClientProfile('ageha');
+    expect(live.render).toEqual(ageha.render);
+    expect(live.licenseText).toBe(ageha.licenseText);
+  });
+
+  it('アゲハ・ひよりは adminOnly ではない', () => {
+    expect(getCharacterClientProfile('ageha').adminOnly).toBeUndefined();
+    expect(getCharacterClientProfile('hiyori').adminOnly).toBeUndefined();
+  });
+
+  describe('canUseCharacter', () => {
+    it('管理者でなければ使えない', () => {
+      expect(canUseCharacter([], AGEHA_LIVE_CHARACTER_ID)).toBe(false);
+      expect(canUseCharacter(['livetalk-standard'], AGEHA_LIVE_CHARACTER_ID)).toBe(false);
+    });
+
+    it('管理者は使える', () => {
+      expect(canUseCharacter(ADMIN, AGEHA_LIVE_CHARACTER_ID)).toBe(true);
+    });
+
+    it('通常のキャラは管理者でなくても使える', () => {
+      expect(canUseCharacter([], 'hiyori')).toBe(true);
+      expect(canUseCharacter([], 'ageha')).toBe(true);
+    });
+
+    it('未登録の id は管理者でも使えない', () => {
+      expect(canUseCharacter(ADMIN, 'unknown')).toBe(false);
+      expect(canUseCharacter(ADMIN, 'toString')).toBe(false);
+    });
+  });
+
+  describe('getAvailableProfileIds', () => {
+    it('管理者でなければ管理者だけのキャラを含まない', () => {
+      expect(getAvailableProfileIds([])).toEqual(['hiyori', 'ageha']);
+    });
+
+    it('管理者は全キャラを含む', () => {
+      expect(getAvailableProfileIds(ADMIN)).toEqual(['hiyori', 'ageha', AGEHA_LIVE_CHARACTER_ID]);
+    });
   });
 });

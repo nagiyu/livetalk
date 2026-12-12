@@ -8,9 +8,13 @@ jest.mock('next/navigation', () => ({
   useRouter: jest.fn(() => ({ push: mockPush })),
 }));
 
+// 利用者が使えるキャラを hiyori / ageha の 2 つにする
+jest.mock('@/lib/characters/CharacterContext', () => ({
+  useCharacter: jest.fn(() => ({ availableCharacterIds: ['hiyori', 'ageha'] })),
+}));
+
 // client-profiles をモック化し、hiyori / ageha の 2 キャラを返すよう設定する
 jest.mock('@/lib/characters/client-profiles', () => ({
-  getRegisteredProfileIds: jest.fn(() => ['hiyori', 'ageha']),
   getCharacterDisplay: jest.fn((id: string) => {
     const names: Record<string, { displayName: string; shortName: string }> = {
       hiyori: { displayName: '桃瀬ひより', shortName: 'ひより' },

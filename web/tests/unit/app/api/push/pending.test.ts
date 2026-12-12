@@ -90,6 +90,30 @@ describe('GET /api/push/pending', () => {
     expect(json).toEqual([]);
   });
 
+  it('管理者でない利用者には、管理者だけのキャラの通知を問い合わせない', async () => {
+    mockGetSession.mockResolvedValue(validSession);
+    const repo = makeRepo([]);
+    mockGetNotificationEventRepo.mockReturnValue(repo);
+
+    await GET();
+    const ids = (repo.listLatestUnconsumedByCharacter as jest.Mock).mock.calls[0][1];
+    expect(ids).toEqual(expect.arrayContaining(['hiyori', 'ageha']));
+    expect(ids).not.toContain('ageha-live');
+  });
+
+  it('管理者には、管理者だけのキャラの通知も問い合わせる', async () => {
+    mockGetSession.mockResolvedValue({
+      ...validSession,
+      user: { ...validSession.user, roles: ['livetalk-admin'] },
+    });
+    const repo = makeRepo([]);
+    mockGetNotificationEventRepo.mockReturnValue(repo);
+
+    await GET();
+    const ids = (repo.listLatestUnconsumedByCharacter as jest.Mock).mock.calls[0][1];
+    expect(ids).toContain('ageha-live');
+  });
+
   it('キャラクターごとに最新未消化通知 1 件を集約して返す', async () => {
     mockGetSession.mockResolvedValue(validSession);
 
