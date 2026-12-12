@@ -7,7 +7,7 @@ import { getSession } from '@/lib/server/session';
 import { getLiveSessionClient } from '@/lib/server/live';
 import { errorReporter, withApiErrorReporting } from '@/lib/server/api-error-reporting';
 import { rejectIfNotConsented } from '../../chat/guard';
-import { LIVE_ERROR_MESSAGES } from '../constants';
+import { LIVE_ERROR_MESSAGES, LIVE_FAILURE_BODY } from '../constants';
 
 /**
  * POST /api/live/session
@@ -69,5 +69,6 @@ export const POST = withApiErrorReporting(
     });
 
     return NextResponse.json({ sessionId: created.sessionId, sdp: created.sdpAnswer });
-  })
+  }),
+  LIVE_FAILURE_BODY
 );

@@ -5,7 +5,7 @@ import { estimateLiveCallCostUsd } from '@nagiyu/livetalk-core';
 import { getLiveCallCharacter } from '@/lib/characters/registry';
 import { getSession } from '@/lib/server/session';
 import { withApiErrorReporting } from '@/lib/server/api-error-reporting';
-import { LIVE_ERROR_MESSAGES, LIVE_USAGE_MAX_LATENCIES } from '../constants';
+import { LIVE_ERROR_MESSAGES, LIVE_FAILURE_BODY, LIVE_USAGE_MAX_LATENCIES } from '../constants';
 
 const isNonEmptyString = (value: unknown): value is string =>
   typeof value === 'string' && value.trim() !== '';
@@ -82,5 +82,6 @@ export const POST = withApiErrorReporting(
     });
 
     return NextResponse.json({ recorded: true });
-  })
+  }),
+  LIVE_FAILURE_BODY
 );

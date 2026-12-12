@@ -12,7 +12,7 @@ import { getSession } from '@/lib/server/session';
 import { buildChatDependencies } from '@/lib/server/chat-dependencies';
 import { withApiErrorReporting } from '@/lib/server/api-error-reporting';
 import { acquireChatGuard, rejectIfNotConsented } from '../../chat/guard';
-import { LIVE_ERROR_MESSAGES } from '../constants';
+import { LIVE_ERROR_MESSAGES, LIVE_FAILURE_BODY } from '../constants';
 
 type SafetyEvent = Extract<ChatEvent, { type: 'safety' }>;
 type LifecycleEvent = Extract<ChatEvent, { type: 'lifecycle' }>;
@@ -132,5 +132,6 @@ export const POST = withApiErrorReporting(
     } finally {
       await guard.release();
     }
-  })
+  }),
+  LIVE_FAILURE_BODY
 );

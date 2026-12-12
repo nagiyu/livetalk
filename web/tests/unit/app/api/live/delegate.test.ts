@@ -239,6 +239,10 @@ describe('POST /api/live/delegate', () => {
     });
     const res = await POST(buildRequest(validBody));
     expect(res.status).toBe(500);
+    expect(await res.json()).toEqual({
+      error: 'INTERNAL_ERROR',
+      message: LIVE_ERROR_MESSAGES.INTERNAL_ERROR,
+    });
     expect(guard.releaseLock).toHaveBeenCalled();
     expect(logger.info).not.toHaveBeenCalled();
   });

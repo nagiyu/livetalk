@@ -13,3 +13,9 @@ export const LIVE_ERROR_MESSAGES = {
 
 /** 通話の計測 (/api/live/usage) の配列の長さの上限。壊れた送信でログを膨らませない */
 export const LIVE_USAGE_MAX_LATENCIES = 1000;
+
+/** 想定外の例外のときに返す 500 の本文 */
+export const LIVE_FAILURE_BODY = {
+  error: 'INTERNAL_ERROR',
+  message: LIVE_ERROR_MESSAGES.INTERNAL_ERROR,
+} as const;
