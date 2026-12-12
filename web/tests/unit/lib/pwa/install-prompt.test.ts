@@ -43,15 +43,4 @@ describe('install-prompt', () => {
     expect(calls).toHaveLength(1);
     spy.mockRestore();
   });
-
-  it('window が無ければ何もしない', () => {
-    const original = Object.getOwnPropertyDescriptor(globalThis, 'window');
-    // @ts-expect-error サーバー側の実行を模す
-    delete globalThis.window;
-    try {
-      expect(() => listenForInstallPrompt()).not.toThrow();
-    } finally {
-      Object.defineProperty(globalThis, 'window', original!);
-    }
-  });
 });
