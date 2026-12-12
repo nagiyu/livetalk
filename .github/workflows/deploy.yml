@@ -397,11 +397,22 @@ jobs:
             --region "$AWS_REGION")
           echo "dns-name=$dns_name" >> "$GITHUB_OUTPUT"
 
-      # CloudFront を更新する前に、新しいタスクが ALB の後ろで応答することを確かめる
-      - name: Health check via ALB
+      - name: Get custom domain
+        id: custom-domain
+        run: |
+          value=$(aws ssm get-parameter \
+            --name "/nagiyu/livetalk/${ENVIRONMENT}/cloudfront/custom-domain" \
+            --query "Parameter.Value" \
+            --output text \
+            --region "$AWS_REGION")
+          echo "value=$value" >> "$GITHUB_OUTPUT"
+
+      # CloudFront を更新する前に、新しいタスクが ALB の後ろで応答することを確かめる。
+      # ALB は CloudFront からの入りしか受けないので、今の CloudFront を通して確かめる。CloudFront のオリジンは ALB の DNS 名で、ALB を作り直さない限り変わらない
+      - name: Health check via CloudFront
         uses: nagiyu/nagiyu-workflows/.github/actions/health-check@v0.11.0
         with:
-          base-url: http://${{ steps.alb.outputs.dns-name }}
+          base-url: https://${{ steps.custom-domain.outputs.value }}
 
   infrastructure-batch:
     needs: [diff, build-batch]
