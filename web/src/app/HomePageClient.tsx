@@ -12,8 +12,15 @@ import InstallGuide from '@/components/InstallGuide';
 import NotificationPermission from '@/components/NotificationPermission';
 import CharacterSelectButton from '@/components/CharacterSelectButton';
 import StudyStatusBadge from '@/components/StudyStatusBadge';
+import LiveCallAudio from '@/components/LiveCallAudio';
+import LiveCallButton from '@/components/LiveCallButton';
+import LiveTranscript from '@/components/LiveTranscript';
 import { useCharacter } from '@/lib/characters/CharacterContext';
-import { getCharacterDisplay, hasCharacterProfile } from '@/lib/characters/client-profiles';
+import {
+  canLiveCall,
+  getCharacterDisplay,
+  hasCharacterProfile,
+} from '@/lib/characters/client-profiles';
 import { useAudioContext } from '@/lib/audio/useAudioContext';
 import { useAudioQueue } from '@/lib/audio/useAudioQueue';
 import { useConsent } from '@/lib/home/useConsent';
@@ -25,6 +32,8 @@ import { useCharacterQuerySync } from '@/lib/home/useCharacterQuerySync';
 import { useChatStream } from '@/lib/home/useChatStream';
 import { useChatViewportHeight } from '@/lib/home/useChatViewportHeight';
 import { useAutoScrollToEnd } from '@/lib/home/useAutoScrollToEnd';
+import { useLiveCall } from '@/lib/live-call/useLiveCall';
+import { LIVE_CALL_STATUS_LABELS } from '@/lib/live-call/constants';
 import type { ChatPhase } from '@/lib/home/types';
 
 /**
@@ -130,6 +139,16 @@ function HomePageInner({ authUrl }: HomePageClientProps) {
     setLifecycleState,
   });
 
+  // 通話（通話できるキャラのときだけ画面に出す。できないキャラでは何も変わらない）
+  const liveCall = useLiveCall({ characterId, onConsentRequired: requireConsent });
+  const liveCallAvailable = canLiveCall(characterId);
+
+  const handleStartCall = async () => {
+    // 通話の音声の口パクに使う AudioContext を、利用者の操作の中で resume しておく
+    await ensureUnlocked().catch(() => undefined);
+    await liveCall.start();
+  };
+
   // ヘッダー・フッターの実寸を引いた画面の高さ。決め打ちだと、折り返しで高さが変わるフッターや
   // モバイルのアドレスバーとずれて、ページ全体が画面より高くなる。
   const chatHeight = useChatViewportHeight();
@@ -141,8 +160,14 @@ function HomePageInner({ authUrl }: HomePageClientProps) {
     return handleSubmit(text);
   };
 
-  const statusText =
-    phase === 'loading' ? '考え中…' : phase === 'streaming' ? '話している' : '待機中';
+  const showLiveTranscript = liveCallAvailable && liveCall.status !== 'idle';
+  const statusText = showLiveTranscript
+    ? LIVE_CALL_STATUS_LABELS[liveCall.status]
+    : phase === 'loading'
+      ? '考え中…'
+      : phase === 'streaming'
+        ? '話している'
+        : '待機中';
 
   return (
     <>
@@ -152,6 +177,12 @@ function HomePageInner({ authUrl }: HomePageClientProps) {
         notice={consentNotice}
       />
       <SafetyModal open={safetyOpen} resources={safetyResources} onClose={closeSafety} />
+      <SafetyModal
+        open={liveCall.safetyResources !== null}
+        resources={liveCall.safetyResources ?? []}
+        onClose={liveCall.closeSafety}
+      />
+      {liveCallAvailable && <LiveCallAudio stream={liveCall.remoteStream} />}
       <Container
         maxWidth="sm"
         sx={{
@@ -170,7 +201,7 @@ function HomePageInner({ authUrl }: HomePageClientProps) {
             mb: 0.5,
           }}
         >
-          <CharacterSelectButton disabled={phase !== 'idle'} />
+          <CharacterSelectButton disabled={phase !== 'idle' || liveCall.inCall} />
           <StudyStatusBadge authUrl={authUrl} consented={consentPhase === 'done'} />
         </Box>
         {/* 縦の短い画面ではキャラ側を縮めて、会話の領域 (下の minHeight) を優先して確保する。 */}
@@ -179,6 +210,7 @@ function HomePageInner({ authUrl }: HomePageClientProps) {
             characterId={characterId}
             audioBuffer={audioBuffer}
             audioContext={audioContext}
+            mediaStream={liveCall.remoteStream}
             statusText={statusText}
             lifecycleState={lifecycleState}
             onPlaybackEnd={handlePlaybackEnd}
@@ -213,11 +245,28 @@ function HomePageInner({ authUrl }: HomePageClientProps) {
               gap: 1,
             }}
           >
-            <ResponseDisplay
-              text={onboardingText ?? firstWordText ?? responseText}
-              userText={userText}
-              characterId={characterId}
-            />
+            {showLiveTranscript ? (
+              <LiveTranscript
+                segments={liveCall.segments}
+                characterId={characterId}
+                statusLabel={LIVE_CALL_STATUS_LABELS[liveCall.status]}
+              />
+            ) : (
+              <ResponseDisplay
+                text={onboardingText ?? firstWordText ?? responseText}
+                userText={userText}
+                characterId={characterId}
+              />
+            )}
+            {liveCallAvailable && liveCall.errorMessage && (
+              <Box
+                sx={{ color: 'error.main', fontSize: '0.875rem', textAlign: 'center' }}
+                role="alert"
+                data-testid="live-call-error"
+              >
+                {liveCall.errorMessage}
+              </Box>
+            )}
             {errorMessage && (
               <Box
                 sx={{
@@ -261,9 +310,17 @@ function HomePageInner({ authUrl }: HomePageClientProps) {
           </Box>
           {/* 固定領域：入力欄・通知トグルは常に下端に表示する（長文応答でスクロールしても位置が変わらない）。 */}
           <Box sx={{ flex: '0 0 auto', display: 'flex', flexDirection: 'column', gap: 1, pt: 1 }}>
+            {liveCallAvailable && (
+              <LiveCallButton
+                inCall={liveCall.inCall}
+                disabled={phase !== 'idle' || consentPhase !== 'done'}
+                onStart={handleStartCall}
+                onStop={liveCall.stop}
+              />
+            )}
             <ChatInput
               onSubmit={handleSend}
-              disabled={phase !== 'idle' || consentPhase !== 'done'}
+              disabled={phase !== 'idle' || consentPhase !== 'done' || liveCall.inCall}
               prefillText={prefillText ?? undefined}
             />
             <NotificationToggle />
