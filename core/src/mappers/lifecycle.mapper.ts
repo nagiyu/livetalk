@@ -2,8 +2,10 @@ import {
   immutablePatchValue,
   InvalidEntityDataError,
   optionalPatchValue,
+  readOptionalField,
   readTimestamp,
   requiredPatchValue,
+  validateNumberField,
   validateStringField,
   type DynamoDBAttributes,
   type DynamoDBKey,
@@ -29,7 +31,10 @@ function toUserActivityProfile(raw: unknown): UserActivityProfile {
   return {
     morningPeak: validateStringField(obj['morningPeak'], 'UserActivityProfile.morningPeak'),
     eveningPeak: validateStringField(obj['eveningPeak'], 'UserActivityProfile.eveningPeak'),
-    sampleSize: typeof obj['sampleSize'] === 'number' ? obj['sampleSize'] : 0,
+    sampleSize:
+      readOptionalField(obj, 'sampleSize', (value) =>
+        validateNumberField(value, 'UserActivityProfile.sampleSize')
+      ) ?? 0,
     lastLearnedAt: validateStringField(obj['lastLearnedAt'], 'UserActivityProfile.lastLearnedAt'),
   };
 }

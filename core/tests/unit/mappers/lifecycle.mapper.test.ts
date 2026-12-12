@@ -113,10 +113,10 @@ describe('LifecycleMapper', () => {
       expect(mapper.toEntity(buildItem()).userActivityProfile).toBeUndefined();
     });
 
-    it('UserActivityProfile を読む。sampleSize が数値でなければ 0 になる', () => {
-      const entity = mapper.toEntity(
-        buildItem({ UserActivityProfile: { ...activityProfile, sampleSize: 'x' } })
-      );
+    it('UserActivityProfile を読む。sampleSize が欠けていれば 0 になる', () => {
+      const stored: Record<string, unknown> = { ...activityProfile };
+      delete stored.sampleSize;
+      const entity = mapper.toEntity(buildItem({ UserActivityProfile: stored }));
 
       expect(entity.userActivityProfile).toEqual({ ...activityProfile, sampleSize: 0 });
     });
@@ -125,6 +125,8 @@ describe('LifecycleMapper', () => {
       ['オブジェクトでない', 'invalid'],
       ['null', null],
       ['morningPeak が欠けている', { ...activityProfile, morningPeak: undefined }],
+      ['sampleSize が数値でない', { ...activityProfile, sampleSize: 'x' }],
+      ['sampleSize が null', { ...activityProfile, sampleSize: null }],
     ])('UserActivityProfile が %s と InvalidEntityDataError をスローする', (_name, stored) => {
       expect(() => mapper.toEntity(buildItem({ UserActivityProfile: stored }))).toThrow(
         InvalidEntityDataError

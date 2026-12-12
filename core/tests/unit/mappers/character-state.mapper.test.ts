@@ -112,6 +112,15 @@ describe('CharacterStateMapper', () => {
       expect(mapper.toEntity(item).affectionLevel).toBe(0);
     });
 
+    it.each([
+      ['数値でない', '3'],
+      ['null', null],
+    ])('AffectionLevel が %s と InvalidEntityDataError をスローする', (_name, stored) => {
+      expect(() => mapper.toEntity(buildItem({ AffectionLevel: stored }))).toThrow(
+        InvalidEntityDataError
+      );
+    });
+
     it('時刻が ISO 文字列で保存された旧形式のデータもミリ秒で読める', () => {
       const entity = mapper.toEntity(
         buildItem({
