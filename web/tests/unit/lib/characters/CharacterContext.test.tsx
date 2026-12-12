@@ -205,4 +205,36 @@ describe('CharacterProvider と useCharacter', () => {
       expect(CHARACTER_STORAGE_KEY).toBe('livetalk:selectedCharacterId');
     });
   });
+
+  describe('isCharacterRestored', () => {
+    /** 描画ごとの (characterId, isCharacterRestored) を記録するコンポーネント */
+    function RecordingConsumer({ log }: { log: Array<[string, boolean]> }) {
+      const { characterId, isCharacterRestored } = useCharacter();
+      log.push([characterId, isCharacterRestored]);
+      return null;
+    }
+
+    it('最初の描画では false で、復元を終えると true になる', async () => {
+      const log: Array<[string, boolean]> = [];
+      render(
+        <CharacterProvider>
+          <RecordingConsumer log={log} />
+        </CharacterProvider>
+      );
+      expect(log[0]).toEqual([DEFAULT_CLIENT_CHARACTER_ID, false]);
+      await waitFor(() => expect(log[log.length - 1]).toEqual([DEFAULT_CLIENT_CHARACTER_ID, true]));
+    });
+
+    it('保存したキャラがあるとき、既定のキャラのまま true になる描画が無い', async () => {
+      localStorage.setItem(CHARACTER_STORAGE_KEY, 'ageha');
+      const log: Array<[string, boolean]> = [];
+      render(
+        <CharacterProvider>
+          <RecordingConsumer log={log} />
+        </CharacterProvider>
+      );
+      await waitFor(() => expect(log[log.length - 1]).toEqual(['ageha', true]));
+      expect(log.some(([id, restored]) => restored && id !== 'ageha')).toBe(false);
+    });
+  });
 });

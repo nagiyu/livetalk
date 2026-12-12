@@ -4,7 +4,7 @@ sources:
   - web/src/lib/characters/registry.ts
   - web/src/lib/characters/client-profiles.ts
   - web/src/lib/characters/CharacterContext.tsx
-sources_hash: 0981ce1a501ceec7e29c98b54e7b9a9a4619e189a54bd2721604590d21d6979f
+sources_hash: 8f7591ad88b55a6a6fea7388b2ec51e7487202e7e70ec4ebf320a37018134396
 ---
 
 # キャラクター
@@ -19,12 +19,14 @@ sources_hash: 0981ce1a501ceec7e29c98b54e7b9a9a4619e189a54bd2721604590d21d6979f
 | `ageha` | 早瀬アゲハ | 一枚絵 (パーツの重ね合わせ) | OpenAI Realtime API (`gpt-realtime-2.1-mini`、marin) |
 
 - 選んだキャラクターは、ブラウザのローカルストレージ (`livetalk:selectedCharacterId`) に残る。初回は `hiyori`
+- 画面は、ローカルストレージから選んだキャラクターを読み終えてから、キャラクターごとの内容 (第一声、生活サイクル、記憶、ノート) を読む
 - ホーム画面は URL の `?character={ID}` でも切り替えられる。通知からの起動で使う
 - API の `characterId` を省略すると `hiyori` になる。登録のない ID は、API によって 400 (`INVALID_REQUEST` / `INVALID_CHARACTER`) になるか、既定に読み替える
 - 記憶・ノート・通知の記録・生活サイクルを読む API は、`characterId` で絞る
 
 ## 理由
 
+- 選んだキャラクターは、画面を描いたあとにローカルストレージから読む。サーバーで描いた画面と、ブラウザで最初に描く画面をそろえるため、最初は `hiyori` で描く。キャラクターごとの内容をそれより先に読むと、`hiyori` の分を読んでしまい、第一声なら `hiyori` の通知を出さないまま消化してしまう
 - 描画はブラウザ (クライアント) で行い、サーバーは文字と音声だけを返す。サーバーで Live2D を描いて動画で返す案は、費用・遅延・帯域のどれでも実用にならない。クライアントで描けば、応答ごとの遅延が増えず、サーバーに GPU が要らない。Live2D は `pixi-live2d-display-lipsyncpatch` (MIT) で、ブラウザの WebGL に描く
 - 最初のキャラクターに桃瀬ひより (Live2D の公式サンプルのモデル) を、声に VOICEVOX の冥鳴ひまり (ライセンスが緩い) を選んだのは、権利のリスクが小さく、すぐ動かせるためである。キャラクターの印象と声が完全には合わないが、許容している
 - キャラクター・LLM・音声合成は、それぞれ `CharacterDefinition`・`ILLMClient`・`IVoiceClient` の背後に置く。実装を差し替えても (別の LLM、別の音声合成)、呼び出し側を変えずに済むようにするためである。早瀬アゲハの声が OpenAI の音声合成であるのも、同じ `IVoiceClient` を通している

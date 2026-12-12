@@ -8,7 +8,7 @@ sources:
   - web/src/app/api/push/first-word/route.ts
   - web/src/app/api/push/pending/route.ts
   - web/src/app/api/push/consumed/route.ts
-sources_hash: 525354452bff702b0faf647a2ad69f5d29291b65a975758f3a2768726ac9418b
+sources_hash: eb7d684584e7241f944424cac1279f87cc23a728650a88481c161226c96dee15
 ---
 
 # 通知から会話への経路
@@ -36,7 +36,7 @@ flowchart TD
 2. **表示**: Service Worker が通知を出す。同じ種類の通知は、1 つにまとまる (同じ `tag`)
 3. **タップ**: 開いているリブトークの窓があればその窓を開く先へ移し、なければ新しく開く
 4. **起動**: ホーム画面が `?character=` を読み、通知元のキャラクターに切り替える ([ホーム画面](../screen/home.md))
-5. **第一声**: そのキャラクターの未消化の最新の通知を読み、本文を応答の欄に出す ([通知まわりの API](../api/push-notification.md))
+5. **第一声**: 切り替えを終えてから、そのキャラクターの未消化の最新の通知を読み、本文を応答の欄に出す ([通知まわりの API](../api/push-notification.md))。読んでいる途中でキャラクターが変わったら、前のキャラクターの通知は出さず、消化もしない
 6. **消化**: 読めたら、すぐ消化済みにする。次に開くときは、同じ第一声は出ない
 7. **下書き**: `from=push` で、返信の下書きがあれば、入力欄へ入れる。送信は利用者が押す。自動で送らないのは、音声の再生が利用者の操作を要するため
 

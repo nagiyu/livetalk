@@ -87,6 +87,7 @@ jest.mock('@/lib/pwa/messages', () => ({
 jest.mock('@/lib/characters/CharacterContext', () => ({
   useCharacter: jest.fn(() => ({
     characterId: 'hiyori',
+    isCharacterRestored: true,
     setCharacterId: jest.fn(),
   })),
   CharacterProvider: ({ children }: { children: React.ReactNode }) => children,
