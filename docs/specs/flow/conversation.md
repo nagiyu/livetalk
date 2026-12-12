@@ -5,7 +5,7 @@ sources:
   - core/src/usecases/chat-usecase.ts
   - batch/src/handlers/consolidate-conversations.ts
   - batch/src/handlers/acquire.ts
-sources_hash: 39d821f03b17753b3415a9e6fa0112ef960d58fb3fa0a15c4db7f3f27e1ca6a5
+sources_hash: 369f2347ecaa486c12c62097297964237c61f17f93c1fd9f1f0787f46f35cad6
 ---
 
 # 会話の経路
@@ -35,7 +35,7 @@ flowchart TD
 1. **送信**: 画面が `POST /api/chat` に発言と[キャラクター](../term/character.md)を送る
 2. **守り**: まず[同意](../term/consent.md)が有効かを確かめる。有効でなければ 403 で断り、画面は同意のダイアログを開き直す。同じ利用者の同時の呼び出しは 1 本、回数は 1 分 10 回・1 時間 100 回まで。超えると 429 で、画面はやわらかい文言に置き換えて見せる ([チャット API](../api/chat.md))
 3. **判定**: 発言を保存したあと、[セーフティ](../term/safety.md)のキーワードを見る。当たれば LLM を使わず固定の応答を返す。そうでなければ話題を想起し、調べ済みの話題がなく外部の知識が要ると判定されたときは、[勉強の依頼](../term/study-topic.md)を登録して「勉強しておくね」の定型文を返す
-4. **応答**: 想起した[話題](../term/topic.md)と直近のノートを文脈に、LLM の応答を[チャットのイベント](../term/chat-event.md)として流す。文の区切りごとに音声を作り、LLM のあとに順に返す。応答を Moderation で検査し、止めたときは差し替える。想起した話題で期限切れの WEB fact があれば、[鮮度確認の依頼](../term/freshness-check-request.md)を記録する
+4. **応答**: 想起した[話題](../term/topic.md)と直近のノートを文脈に、LLM の応答を[チャットのイベント](../term/chat-event.md)として流す。文の区切りごとに音声を作り、LLM のあとに順に返す (通話の頭脳として呼ぶときは音声を作らない。[通話 API](../api/live.md))。応答を Moderation で検査し、止めたときは差し替える。想起した話題で期限切れの WEB fact があれば、[鮮度確認の依頼](../term/freshness-check-request.md)を記録する
 5. **表示**: 画面が文字を逐次表示し、音声を順に再生する。再生が終わると待機に戻る
 6. **保存**: 発言と応答を会話履歴に保存する (90 日で自動削除)
 7. **その後**: 集約バッチが、未集約の会話から話題の事実を作り、ノートの元にする ([集約バッチ](../batch/consolidate-conversations.md))。勉強の依頼と鮮度確認の依頼は、勉強バッチが調べて話題へ返す ([勉強バッチ](../batch/acquire.md))。利用者は、集約された事実を[記憶画面](../screen/memory.md)で、贈られたノートを[ノート一覧画面](../screen/notes.md)で見る
