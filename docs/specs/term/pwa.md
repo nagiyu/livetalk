@@ -8,7 +8,7 @@ sources:
   - web/src/lib/pwa/standalone.ts
   - web/src/lib/home/useOnboarding.ts
   - web/src/components/NotificationPermission.tsx
-sources_hash: 80120463ecc8e0f0065bd991865d445f9cc737c0b106357cdfe165b36a0a8dee
+sources_hash: 5bc603248ccc7b58c8454c273b4fd009a0fcf79980f5b40a73270d54345c1372
 ---
 
 # PWA

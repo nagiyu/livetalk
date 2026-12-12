@@ -1,10 +1,11 @@
 ---
 sources:
   - core/src/constants.ts
+  - core/src/characters/ageha-live.ts
   - web/src/lib/characters/registry.ts
   - web/src/lib/characters/client-profiles.ts
   - web/src/lib/characters/CharacterContext.tsx
-sources_hash: 0981ce1a501ceec7e29c98b54e7b9a9a4619e189a54bd2721604590d21d6979f
+sources_hash: 0ecf9fbc5cd54352b73123c7dfd84dec6e8f70996d0a5c15feb15bee5053a8fa
 ---
 
 # キャラクター
@@ -17,14 +18,28 @@ sources_hash: 0981ce1a501ceec7e29c98b54e7b9a9a4619e189a54bd2721604590d21d6979f
 |---|---|---|---|
 | `hiyori` (既定) | 桃瀬ひより | Live2D | VOICEVOX (冥鳴ひまり) |
 | `ageha` | 早瀬アゲハ | 一枚絵 (パーツの重ね合わせ) | OpenAI Realtime API (`gpt-realtime-2.1-mini`、marin) |
+| `ageha-live` | 早瀬アゲハ (通話の試作) | アゲハと同じ一枚絵 | 文字で話すときはアゲハと同じ。通話の声は OpenAI GPT-Live (harema) として表示だけ持つ |
 
 - 選んだキャラクターは、ブラウザのローカルストレージ (`livetalk:selectedCharacterId`) に残る。初回は `hiyori`
 - ホーム画面は URL の `?character={ID}` でも切り替えられる。通知からの起動で使う
-- API の `characterId` を省略すると `hiyori` になる。登録のない ID は、API によって 400 (`INVALID_REQUEST` / `INVALID_CHARACTER`) になるか、既定に読み替える
+- API の `characterId` を省略すると `hiyori` になる。登録のない ID と、その利用者が使えない ID は、API によって 400 (`INVALID_REQUEST` / `INVALID_CHARACTER`) になるか、既定に読み替える
 - 記憶・ノート・通知の記録・生活サイクルを読む API は、`characterId` で絞る
+
+### 通話の試作 (`ageha-live`)
+
+通話で話すキャラクターを作れるかを見極めるための試作。`livetalk:admin` を持つ利用者にだけ見える。通話の機能はまだなく、今は文字でアゲハと同じように話すだけである。
+
+- 性格・声・ライセンスの定義と、描画のパーツ画像は、アゲハのものをそのまま使う。通知の呼び名も「アゲハ」。ID が別なので、記憶・ノート・通知・生活サイクルはアゲハと混ざらない
+- クライアント側のプロファイルが「管理者だけ」の印を持ち、使えるかは、利用者のロールと ID から 1 つの関数が決める。画面と API はすべてこの関数を通す
+    - キャラクター選択のダイアログとステータス画面の切り替えには、使えるキャラクターだけを並べる
+    - ローカルストレージの値や `?character=` で指されても、使えないキャラクターには切り替わらず、今のキャラクター (初回は `hiyori`) のまま
+    - 利用者のロールは、レイアウトがセッションから読んでクライアントへ渡す。未ログインは、ロールなしとして扱う
+    - 未読の知らせを返す API (`/api/push/pending`) は、使えないキャラクターの通知を問い合わせない
+- 通知・勉強・集約・活動の学習のバッチは、全キャラクターを走査するが、生活サイクルや会話のない組は何もしない。管理者でない利用者は、このキャラクターで話せないため、生活サイクルも会話も作られず、通知は届かない
 
 ## 理由
 
+- 試作のキャラクターを一般の利用者に見せないのは、正式に出すかを PoC で決める前だからである。見えなければ、記憶やノートが一般の利用者のもとで増えることもなく、見極めのあとに消し込む手間もない。出し分けは、キャラクターを登録するのと同じ場所 (クライアント側のプロファイル) の印で決める。API ごとに管理者かどうかを判定すると、足した API で絞り忘れるため、判定は 1 つの関数に集めた
 - 描画はブラウザ (クライアント) で行い、サーバーは文字と音声だけを返す。サーバーで Live2D を描いて動画で返す案は、費用・遅延・帯域のどれでも実用にならない。クライアントで描けば、応答ごとの遅延が増えず、サーバーに GPU が要らない。Live2D は `pixi-live2d-display-lipsyncpatch` (MIT) で、ブラウザの WebGL に描く
 - 最初のキャラクターに桃瀬ひより (Live2D の公式サンプルのモデル) を、声に VOICEVOX の冥鳴ひまり (ライセンスが緩い) を選んだのは、権利のリスクが小さく、すぐ動かせるためである。キャラクターの印象と声が完全には合わないが、許容している
 - キャラクター・LLM・音声合成は、それぞれ `CharacterDefinition`・`ILLMClient`・`IVoiceClient` の背後に置く。実装を差し替えても (別の LLM、別の音声合成)、呼び出し側を変えずに済むようにするためである。早瀬アゲハの声が OpenAI の音声合成であるのも、同じ `IVoiceClient` を通している

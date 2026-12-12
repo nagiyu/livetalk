@@ -5,7 +5,7 @@ sources:
   - web/src/app/api/notes/constants.ts
   - web/src/lib/notes/serializer.ts
   - web/src/lib/notes/note-id.ts
-sources_hash: 8ce948f8313aee0735991d387d58b0f734224d58b780e2fc3f93f508afbd7980
+sources_hash: 36356e7f80bbe8e546a2230a53470836accebd1209c1f8cd12cd62bdf0ac4273
 ---
 
 # ノート API
@@ -32,7 +32,7 @@ sources_hash: 8ce948f8313aee0735991d387d58b0f734224d58b780e2fc3f93f508afbd7980
 
 | 条件 | 状態 | `error` |
 |---|---|---|
-| `characterId` が登録外 (一覧) | 400 | `INVALID_CHARACTER` |
+| `characterId` が登録外、または使えない (一覧) | 400 | `INVALID_CHARACTER` |
 | `id` の形が違う (詳細) | 400 | `INVALID_ID` |
 | ノートがない (詳細) | 404 | `NOT_FOUND` |
 | 読み取りの失敗 | 500 | `FETCH_FAILED` |

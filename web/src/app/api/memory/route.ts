@@ -4,7 +4,7 @@ import { DEFAULT_CHARACTER_ID, createTopicRepository } from '@nagiyu/livetalk-co
 import { getSession } from '@/lib/server/session';
 import { withApiErrorReporting } from '@/lib/server/api-error-reporting';
 import { sortSelfFacts, toSelfFactListItem } from '@/lib/memory/serializer';
-import { hasCharacter } from '@/lib/characters/registry';
+import { hasCharacterFor } from '@/lib/characters/registry';
 import { MEMORY_ERROR_MESSAGES } from './constants';
 import type { SelfFactListItem } from '@/lib/memory/types';
 
@@ -25,7 +25,7 @@ export const GET = withApiErrorReporting(
   withAuth(getSession, null, async (session, request: Request) => {
     const url = new URL(request.url);
     const characterId = url.searchParams.get('characterId') || DEFAULT_CHARACTER_ID;
-    if (!hasCharacter(characterId)) {
+    if (!hasCharacterFor(session.user.roles, characterId)) {
       return NextResponse.json(
         { error: 'INVALID_CHARACTER', message: MEMORY_ERROR_MESSAGES.INVALID_CHARACTER },
         { status: 400 }

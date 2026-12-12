@@ -4,7 +4,7 @@ sources:
   - web/src/app/api/push/first-word/route.ts
   - web/src/app/api/push/consumed/route.ts
   - web/src/app/api/push/test/route.ts
-sources_hash: 78633597a4bbf29409dcee6917719d3ce5d68ac102722b99fc326822aa17a69d
+sources_hash: 88c457f9720759980de3958910051b314dea2cca85cd3fcbf297ad6082925140
 ---
 
 # 通知まわりの API
@@ -22,7 +22,7 @@ sources_hash: 78633597a4bbf29409dcee6917719d3ce5d68ac102722b99fc326822aa17a69d
 
 ## 入力と出力
 
-- `pending` は、キャラクターごとの最新の未消化の通知を `[{ characterId, notifId, body }]` で返す。なければ空の配列
+- `pending` は、利用者が使えるキャラクターごとの最新の未消化の通知を `[{ characterId, notifId, body }]` で返す。なければ空の配列
 - `first-word` は、問い合わせ `characterId` のキャラクターの未消化の最新を返す。出力は `{ notifId, body, characterId, suggestedReply }` (`suggestedReply` はなければ null)。見るのは直近 20 件の記録。`characterId` がない、または該当がなければ 204
 - `consumed` は `{ notifId }` を受け、消化の日時を記録する。成功は `{ success: true }`
 - `test` は `{ characterId }` (登録のあるキャラクター) を受け、判定を介さず、利用者の購読すべてへテスト通知を送る

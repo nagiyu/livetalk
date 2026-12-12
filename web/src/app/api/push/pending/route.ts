@@ -16,6 +16,7 @@ import { NextResponse } from 'next/server';
 import { withAuth } from '@nagiyu/nextjs';
 import { getAllCharacterIds, createNotificationEventRepository } from '@nagiyu/livetalk-core';
 import { getSession } from '@/lib/server/session';
+import { canUseCharacter } from '@/lib/characters/client-profiles';
 import { withApiErrorReporting } from '@/lib/server/api-error-reporting';
 
 /**
@@ -35,7 +36,10 @@ export const GET = withApiErrorReporting(
   withAuth(getSession, null, async (session) => {
     const userId = session.user.id;
     const repo = createNotificationEventRepository();
-    const characterIds = getAllCharacterIds();
+    // 管理者だけのキャラの通知は、ロールを失った利用者にも返さない
+    const characterIds = getAllCharacterIds().filter((id) =>
+      canUseCharacter(session.user.roles, id)
+    );
 
     const events = await repo.listLatestUnconsumedByCharacter(userId, characterIds);
 

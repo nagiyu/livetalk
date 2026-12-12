@@ -8,6 +8,31 @@ import { DEFAULT_CHARACTER_ID } from '../../../src/constants.js';
 /**
  * Phase A (#3491) で追加した全キャラ ID 一覧 API の単体テスト。
  */
+describe('通話の試作キャラ (ageha-live)', () => {
+  const def = getCharacterDefinitionById('ageha-live');
+
+  it('全キャラ ID の一覧に含まれる', () => {
+    expect(getAllCharacterIds()).toContain('ageha-live');
+  });
+
+  it('表示名・通知名が決めた値である', () => {
+    expect(def?.displayName).toBe('早瀬アゲハ (通話の試作)');
+    expect(def?.notificationName).toBe('アゲハ');
+  });
+
+  it('性格・声・ライセンスはアゲハと同じ値を参照する', () => {
+    const ageha = getCharacterDefinitionById('ageha');
+    expect(def?.personality).toBe(ageha?.personality);
+    expect(def?.voiceConfig).toBe(ageha?.voiceConfig);
+    expect(def?.license).toBe(ageha?.license);
+  });
+
+  it('ID が重複しない', () => {
+    const ids = getAllCharacterIds();
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+});
+
 describe('CHARACTER_DEFINITIONS', () => {
   it('hiyori と ageha の 2 キャラが定義されている', () => {
     const ids = CHARACTER_DEFINITIONS.map((c) => c.id);

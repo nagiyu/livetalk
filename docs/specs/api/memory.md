@@ -6,7 +6,7 @@ sources:
   - web/src/lib/memory/memory-id.ts
   - web/src/lib/memory/serializer.ts
   - core/src/usecases/forget-self-fact.usecase.ts
-sources_hash: 5c96f45c58cd1e9a0a3c7b7174c396630f1a5a8d88000ac1b973db11a207ab0c
+sources_hash: 7273f4c1313c731161fbd444c22de856fe5ea725124505c2a7010451f536f12b
 ---
 
 # 記憶 API
@@ -32,7 +32,7 @@ sources_hash: 5c96f45c58cd1e9a0a3c7b7174c396630f1a5a8d88000ac1b973db11a207ab0c
 
 | 条件 | 状態 | `error` |
 |---|---|---|
-| `characterId` が登録外 (GET) | 400 | `INVALID_CHARACTER` |
+| `characterId` が登録外、または使えない (GET) | 400 | `INVALID_CHARACTER` |
 | `id` の形が違う (DELETE) | 400 | `INVALID_ID` |
 | SELF fact も話題もない (DELETE) | 404 | `NOT_FOUND` |
 | 読み取りの失敗 | 500 | `FETCH_FAILED` |

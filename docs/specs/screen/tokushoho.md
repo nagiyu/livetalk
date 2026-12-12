@@ -3,7 +3,7 @@ sources:
   - web/src/app/legal/tokushoho/page.tsx
   - web/src/app/layout.tsx
   - web/src/middleware.ts
-sources_hash: 847d263d19f4e846812c885e1bbee169e41c03c0fe8dc0f5238df9aa7f36c255
+sources_hash: 0ff5f8637dc9194aa5d89aa6e968620f9ada5b96b6d71579125729421a3b12b8
 ---
 
 # 特定商取引法画面
