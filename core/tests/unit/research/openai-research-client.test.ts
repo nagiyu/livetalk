@@ -103,7 +103,9 @@ describe('OpenAIResearchClient', () => {
         tools: [{ type: 'web_search' }],
         tool_choice: 'required',
         reasoning: { effort: LLM_REASONING_EFFORT.research },
-      })
+        max_output_tokens: 16_000,
+      }),
+      expect.objectContaining({ signal: expect.any(AbortSignal) })
     );
     expect(LLM_REASONING_EFFORT.research).toBe('low');
   });
@@ -139,7 +141,8 @@ describe('OpenAIResearchClient', () => {
     await researchClient.research('コーヒー', character);
 
     expect(mockParse).toHaveBeenCalledWith(
-      expect.objectContaining({ reasoning: { effort: 'high' } })
+      expect.objectContaining({ reasoning: { effort: 'high' } }),
+      expect.anything()
     );
   });
 
@@ -296,6 +299,50 @@ describe('OpenAIResearchClient', () => {
         expect(result).toMatchObject(expected);
         expect(mockParse).toHaveBeenCalledTimes(2);
       } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it('タイムアウトしたらリクエストを取り消し、使用量なしの aborted をログに残して再試行する', async () => {
+      jest.useFakeTimers();
+      const infoSpy = jest.spyOn(logger, 'info').mockImplementation(() => undefined);
+      try {
+        const expected = {
+          topic: 'コーヒー',
+          summary: 'コーヒーの説明。'.repeat(10),
+          sourceUrls: ['https://example.com'],
+          rawComment: 'コメント',
+        };
+        const signals: AbortSignal[] = [];
+        const mockParse = jest
+          .fn()
+          .mockImplementationOnce((_body: unknown, options: { signal: AbortSignal }) => {
+            signals.push(options.signal);
+            return new Promise(() => {
+              // 応答が返らない
+            });
+          })
+          .mockResolvedValue({ output_parsed: expected });
+        const mockClient = { responses: { parse: mockParse } } as unknown as OpenAI;
+
+        const researchClient = new OpenAIResearchClient({ client: mockClient });
+        const resultPromise = researchClient.research('コーヒー', character);
+        await jest.runAllTimersAsync();
+        const result = await resultPromise;
+
+        expect(result).toMatchObject(expected);
+        expect(mockParse).toHaveBeenCalledTimes(2);
+        expect(signals[0].aborted).toBe(true);
+        expect(infoSpy).toHaveBeenCalledWith(
+          expect.any(String),
+          expect.objectContaining({
+            service: 'livetalk',
+            purpose: 'research',
+            outcome: 'aborted',
+          })
+        );
+      } finally {
+        infoSpy.mockRestore();
         jest.useRealTimers();
       }
     });

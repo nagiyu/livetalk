@@ -177,6 +177,43 @@ describe('withLLMTimeout', () => {
     }
   });
 
+  it('関数を渡すと、タイムアウトしたときに渡した signal を中断する', async () => {
+    jest.useFakeTimers();
+    try {
+      let received: AbortSignal | undefined;
+      const resultPromise = withLLMTimeout(
+        (signal) => {
+          received = signal;
+          return new Promise<string>(() => {});
+        },
+        1000,
+        'タイムアウト'
+      );
+      const caughtPromise = resultPromise.catch((err: unknown) => err);
+
+      await jest.runAllTimersAsync();
+
+      expect(await caughtPromise).toBeInstanceOf(LLMTimeoutError);
+      expect(received?.aborted).toBe(true);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('関数を渡して時間内に解決すれば、signal を中断しない', async () => {
+    let received: AbortSignal | undefined;
+    const result = await withLLMTimeout(
+      (signal) => {
+        received = signal;
+        return Promise.resolve('成功');
+      },
+      5000,
+      'タイムアウト'
+    );
+    expect(result).toBe('成功');
+    expect(received?.aborted).toBe(false);
+  });
+
   it('Promise が先に reject した場合はそのエラーを伝播する', async () => {
     const failingPromise = Promise.reject(new Error('API エラー'));
     await expect(withLLMTimeout(failingPromise, 5000, 'タイムアウト')).rejects.toThrow(

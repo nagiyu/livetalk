@@ -72,18 +72,24 @@ export function isRetryableLLMError(error: Error): boolean {
 /**
  * 指定のタイムアウト時間内に Promise が解決しなければ `LLMTimeoutError` を throw する。
  *
+ * Promise の代わりに、`AbortSignal` を受け取って Promise を返す関数を渡すと、
+ * タイムアウトしたときにその signal を中断する。待つのをやめるだけでは、
+ * 相手へのリクエストが残り、その分の課金が続くため、取り消せる呼び出しは関数で渡す。
+ *
  * `clearTimeout` は finally で確実に実行する。
  *
- * @param promise - 待機対象の Promise
+ * @param target - 待機対象の Promise、または signal を受け取って Promise を返す関数
  * @param timeoutMs - タイムアウトまでのミリ秒
  * @param message - タイムアウト時のエラーメッセージ（省略時は {@link LLM_RETRY_ERROR_MESSAGES.TIMEOUT}）
  */
 export async function withLLMTimeout<T>(
-  promise: Promise<T>,
+  target: Promise<T> | ((signal: AbortSignal) => Promise<T>),
   timeoutMs: number,
   message: string = LLM_RETRY_ERROR_MESSAGES.TIMEOUT
 ): Promise<T> {
   let timeoutId: ReturnType<typeof setTimeout> | undefined;
+  const controller = new AbortController();
+  const promise = typeof target === 'function' ? target(controller.signal) : target;
 
   try {
     return await Promise.race([
@@ -91,6 +97,7 @@ export async function withLLMTimeout<T>(
       new Promise<T>((_, reject) => {
         timeoutId = setTimeout(() => {
           reject(new LLMTimeoutError(message));
+          controller.abort();
         }, timeoutMs);
       }),
     ]);
