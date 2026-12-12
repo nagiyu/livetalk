@@ -168,6 +168,63 @@ describe('forgetSelfFact', () => {
     expect(updated?.subject).toBe('コーヒー');
   });
 
+  it('話題に付いた「調べて」の依頼は消えずに残る', async () => {
+    const { fact1 } = await seedTopic();
+    const current = await repo.getTopic({
+      userId: 'u1',
+      characterId: 'hiyori',
+      topicId: 'TOPIC-1',
+    });
+    await repo.putTopic(
+      {
+        userId: 'u1',
+        characterId: 'hiyori',
+        topicId: 'TOPIC-1',
+        subject: 'コーヒー',
+        canonicalSummary: '元の要約',
+        category: '飲み物',
+        care: 3,
+        embedding: [0.1, 0.2, 0.3],
+        requestText: 'コーヒーの産地を調べて',
+        requestedAt: 1_690_000_000_000,
+      },
+      { expectedUpdatedAt: current!.updatedAt }
+    );
+    const llmClient = makeLLMClient();
+
+    await forgetSelfFact(
+      { userId: 'u1', characterId: 'hiyori', topicId: 'TOPIC-1', factId: fact1.factId },
+      { topicRepository: repo, llmClient }
+    );
+
+    const updated = await repo.getTopic({
+      userId: 'u1',
+      characterId: 'hiyori',
+      topicId: 'TOPIC-1',
+    });
+    expect(updated?.canonicalSummary).toBe('再生成された要約');
+    expect(updated?.requestText).toBe('コーヒーの産地を調べて');
+    expect(updated?.requestedAt).toBe(1_690_000_000_000);
+  });
+
+  it('依頼が付いていない話題には、依頼を足さない', async () => {
+    const { fact1 } = await seedTopic();
+    const llmClient = makeLLMClient();
+
+    await forgetSelfFact(
+      { userId: 'u1', characterId: 'hiyori', topicId: 'TOPIC-1', factId: fact1.factId },
+      { topicRepository: repo, llmClient }
+    );
+
+    const updated = await repo.getTopic({
+      userId: 'u1',
+      characterId: 'hiyori',
+      topicId: 'TOPIC-1',
+    });
+    expect(updated?.requestText).toBeUndefined();
+    expect(updated?.requestedAt).toBeUndefined();
+  });
+
   it('OptimisticLockError で 1 回リトライして成功する', async () => {
     const { fact1 } = await seedTopic();
     const llmClient = makeLLMClient('リトライ後の要約');

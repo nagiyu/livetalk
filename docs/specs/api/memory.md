@@ -6,7 +6,7 @@ sources:
   - web/src/lib/memory/memory-id.ts
   - web/src/lib/memory/serializer.ts
   - core/src/usecases/forget-self-fact.usecase.ts
-sources_hash: 5c96f45c58cd1e9a0a3c7b7174c396630f1a5a8d88000ac1b973db11a207ab0c
+sources_hash: 02bdfdd0b710fafba5f8e40e04f02891b6f8126c9ac2bb7243964d8c32eceb4e
 ---
 
 # 記憶 API
@@ -27,6 +27,7 @@ sources_hash: 5c96f45c58cd1e9a0a3c7b7174c396630f1a5a8d88000ac1b973db11a207ab0c
 - `id` は、SELF fact の保存位置 (キャラクター・話題・fact) を URL に載せられる形 (base64url) にしたもの。利用者の部分は、セッションの利用者で決めるので、他の利用者の分は指せない。DELETE のキャラクターは `id` に含まれ、問い合わせの `characterId` は読まない
 - DELETE は SELF fact を物理削除し、残った fact から話題の要約を作り直す。成功は `{ deleted: true }`
 - SELF fact がすでに消えていても、話題が残っていれば要約だけを作り直して成功にする (要約の作り直しに失敗した後の押し直し)
+- 作り直すのは要約だけで、話題のほかの値 (主題・カテゴリ・care・座標・依頼文と依頼日時) は変えない
 
 ## エラー
 
