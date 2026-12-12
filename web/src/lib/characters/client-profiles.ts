@@ -112,8 +112,17 @@ const PROFILES: Record<string, CharacterClientProfile> = {
     model: { engine: '一枚絵', name: '早瀬アゲハ' },
     voice: { engine: 'OpenAI GPT-Live', name: 'harema' },
     adminOnly: true,
+    liveCall: true,
   },
 };
+
+/**
+ * 指定 id のキャラクターが通話で話せるかを返す。ホームの「通話する」ボタンの出し分けに使う。
+ * 未登録の id は false。使えるかどうか（`canUseCharacter`）は見ない。
+ */
+export function canLiveCall(id: string): boolean {
+  return hasCharacterProfile(id) && PROFILES[id].liveCall === true;
+}
 
 /**
  * 指定 id にプロファイルが登録されているか判定する。

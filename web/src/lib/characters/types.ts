@@ -106,4 +106,9 @@ export interface CharacterClientProfile {
    * 正式に出すかを決める前の試作のキャラに付ける。
    */
   adminOnly?: true;
+  /**
+   * true のキャラは、ホームで声の通話ができる。
+   * core の定義の `liveCall` と一致させる（registry のテストで担保する）。
+   */
+  liveCall?: true;
 }

@@ -94,11 +94,20 @@ const mockCreateBufferSource = jest.fn(() => mockSource);
 const mockCreateAnalyser = jest.fn(() => mockAnalyser);
 const mockDestination = {};
 
+const mockMediaStreamSource = {
+  connect: jest.fn(),
+  disconnect: jest.fn(),
+};
+const mockCreateMediaStreamSource = jest.fn(() => mockMediaStreamSource);
+
 const mockAudioContext = {
   createBufferSource: mockCreateBufferSource,
   createAnalyser: mockCreateAnalyser,
+  createMediaStreamSource: mockCreateMediaStreamSource,
   destination: mockDestination,
 } as unknown as AudioContext;
+
+const mockMediaStream = {} as MediaStream;
 
 const mockAudioBuffer = {} as AudioBuffer;
 
@@ -398,6 +407,129 @@ describe('SpriteCharacterCanvas', () => {
       );
 
       expect(onPlaybackError).toHaveBeenCalledWith(error);
+    });
+  });
+
+  describe('通話の受信音声 (MediaStream) の口パク', () => {
+    it('MediaStream から analyser を作る。analyser にだけつなぎ、destination にはつながない', () => {
+      render(
+        <SpriteCharacterCanvas
+          characterId="ageha"
+          mediaStream={mockMediaStream}
+          audioContext={mockAudioContext}
+        />
+      );
+      expect(mockCreateMediaStreamSource).toHaveBeenCalledWith(mockMediaStream);
+      expect(mockMediaStreamSource.connect).toHaveBeenCalledWith(mockAnalyser);
+      expect(mockMediaStreamSource.connect).not.toHaveBeenCalledWith(mockDestination);
+      expect(mockAnalyserConnect).not.toHaveBeenCalled();
+      expect(mockCreateBufferSource).not.toHaveBeenCalled();
+    });
+
+    it('AudioBuffer と同じ analyser の設定を使う', () => {
+      render(
+        <SpriteCharacterCanvas
+          characterId="ageha"
+          mediaStream={mockMediaStream}
+          audioContext={mockAudioContext}
+        />
+      );
+      expect(mockAnalyser.fftSize).toBe(256);
+      expect(mockAnalyser.minDecibels).toBe(-90);
+      expect(mockAnalyser.maxDecibels).toBe(-10);
+      expect(mockAnalyser.smoothingTimeConstant).toBe(0.5);
+    });
+
+    it('音量がしきい値を超えると口が開き、下回ると閉じる', () => {
+      render(
+        <SpriteCharacterCanvas
+          characterId="ageha"
+          mediaStream={mockMediaStream}
+          audioContext={mockAudioContext}
+        />
+      );
+      const open = screen.getByTestId('sprite-mouth-open').parentElement as HTMLElement;
+      const closed = screen.getByTestId('sprite-mouth-closed').parentElement as HTMLElement;
+
+      mockGetByteFrequencyData.mockImplementation((arr: Uint8Array) => arr.fill(128));
+      flushRaf(0);
+      expect(open.style.opacity).toBe('1');
+      expect(closed.style.opacity).toBe('0');
+
+      // 閉じる閾値 (0.05) と開く閾値 (0.1) のあいだでは、開いたまま
+      mockGetByteFrequencyData.mockImplementation((arr: Uint8Array) => arr.fill(20));
+      flushRaf(0);
+      expect(open.style.opacity).toBe('1');
+
+      mockGetByteFrequencyData.mockImplementation((arr: Uint8Array) => arr.fill(0));
+      flushRaf(0);
+      expect(open.style.opacity).toBe('0');
+      expect(closed.style.opacity).toBe('1');
+    });
+
+    it('MediaStream を外すと、口パクを止めて口を閉じ、つないだものを外す', () => {
+      const { rerender } = render(
+        <SpriteCharacterCanvas
+          characterId="ageha"
+          mediaStream={mockMediaStream}
+          audioContext={mockAudioContext}
+        />
+      );
+      const open = screen.getByTestId('sprite-mouth-open').parentElement as HTMLElement;
+      mockGetByteFrequencyData.mockImplementation((arr: Uint8Array) => arr.fill(128));
+      flushRaf(0);
+      expect(open.style.opacity).toBe('1');
+
+      rerender(
+        <SpriteCharacterCanvas
+          characterId="ageha"
+          mediaStream={null}
+          audioContext={mockAudioContext}
+        />
+      );
+      expect(mockMediaStreamSource.disconnect).toHaveBeenCalled();
+      expect(mockAnalyserDisconnect).toHaveBeenCalled();
+      expect(open.style.opacity).toBe('0');
+      expect(global.cancelAnimationFrame).toHaveBeenCalled();
+    });
+
+    it('audioContext がなければセットアップしない', () => {
+      render(<SpriteCharacterCanvas characterId="ageha" mediaStream={mockMediaStream} />);
+      expect(mockCreateMediaStreamSource).not.toHaveBeenCalled();
+    });
+
+    it('セットアップに失敗したら onPlaybackError を呼ぶ', () => {
+      mockCreateMediaStreamSource.mockImplementationOnce(() => {
+        throw new Error('stream error');
+      });
+      const onPlaybackError = jest.fn();
+      render(
+        <SpriteCharacterCanvas
+          characterId="ageha"
+          mediaStream={mockMediaStream}
+          audioContext={mockAudioContext}
+          onPlaybackError={onPlaybackError}
+        />
+      );
+      expect(onPlaybackError).toHaveBeenCalledWith(
+        expect.objectContaining({ message: 'stream error' })
+      );
+    });
+
+    it('Error でない例外も Error にして onPlaybackError へ渡す', () => {
+      mockCreateMediaStreamSource.mockImplementationOnce(() => {
+        throw 'plain';
+      });
+      const onPlaybackError = jest.fn();
+      render(
+        <SpriteCharacterCanvas
+          characterId="ageha"
+          mediaStream={mockMediaStream}
+          audioContext={mockAudioContext}
+          onPlaybackError={onPlaybackError}
+        />
+      );
+      expect(onPlaybackError).toHaveBeenCalledWith(expect.objectContaining({ message: 'plain' }));
     });
   });
 
