@@ -39,7 +39,7 @@ Next.js の Web と VOICEVOX を 1 つのタスクに同居させて動かす EC
 
 | コンテナ | イメージ | ポート | 依存・ヘルスチェック |
 |---|---|---|---|
-| `voicevox` | `voicevox/voicevox_engine:cpu-0.25.2` を digest (`sha256:eb8c7f46a7d01217d1ff2b6f018261faedeceded3cc756b4fbbf371791ad6c90`) で固定。Docker Hub から pull する | 50021 | `curl -f http://localhost:50021/version`。間隔 15 秒、タイムアウト 5 秒、5 回失敗で異常、起動猶予 60 秒。必須 (`essential`) |
+| `voicevox` | `voicevox/voicevox_engine:cpu-0.26.2` を digest (`sha256:5bab72a79a45f2ad899a531200042800e149670d3b2ad7a5a1d66e5671ddfd3b`) で固定。Docker Hub から pull する | 50021 | bash の `/dev/tcp` で `127.0.0.1:50021` の `/version` を GET し、応答の 1 行目が 200 なら正常。間隔 15 秒、タイムアウト 5 秒、5 回失敗で異常、起動猶予 60 秒。必須 (`essential`) |
 | `livetalk-web` | ECR の `nagiyu-livetalk-ecr-{env}`。タグはデプロイのときの `IMAGE_TAG` | 3000 | `voicevox` が `HEALTHY` になってから起動する |
 
 - ログは両方とも、ログドライバー `awslogs`、ストリームの接頭辞 `ecs`、ロググループは上の 1 つ。保持期間は 1 週間で、スタックを消すと一緒に消える
@@ -144,6 +144,7 @@ Next.js の Web と VOICEVOX を 1 つのタスクに同居させて動かす EC
 - `livetalk-web` は、`voicevox` が `HEALTHY` になってから起動する。先に起動すると、最初の音声合成の呼び出しで VOICEVOX につながらず失敗する
 - ALB への登録は、コンテナとポートを明示する。指定しないと、最初に追加したコンテナが選ばれ、複数のコンテナがあるタスクで `voicevox` のポート 50021 がターゲットになる。そうなると、ALB のヘルスチェックが `voicevox` に向かい、すべてのタスクが異常になって再起動を繰り返す
 - VOICEVOX のイメージは digest で固定する。タグは外部で別のイメージに差し替えられることがあり、デプロイしていなくても、タスクの作り直しで新しいイメージを取得してしまう。タグは版を読み取るためだけに併記する (digest があると pull はタグを見ない)
+- `voicevox` のヘルスチェックは、bash の `/dev/tcp` で HTTP を送る。イメージには curl・wget・Python が無く、curl を呼ぶと、エンジンが応答していても異常になる。bash はエントリーポイントが使うのでイメージに含まれる
 - `VV_CPU_NUM_THREADS` は環境変数で渡す。起動のコマンドに `--cpu_num_threads` を渡す方法は、コマンドの上書きの影響でコンテナが終了コード 2 で起動に失敗したため
 - タスクのサイズは環境ごとに変える。Fargate の組み合わせの制約で、CPU 2,048 のメモリは 4,096〜16,384 MB、CPU 1,024 は 2,048〜8,192 MB なので、メモリだけを単独では下げられない
     - prod は 2,048 / 4,096。実測のピークは CPU 877 units、メモリ 690 MB で、このピークは会話 1 回そのものである。割当を 1,024 に下げると、会話中にほぼ使い切る
