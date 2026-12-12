@@ -57,34 +57,25 @@ describe('LiveTalkAlbStack', () => {
     template.resourcePropertiesCountIs('AWS::ElasticLoadBalancingV2::Listener', { Port: 443 }, 0);
   });
 
+  // プレフィックスリストのルールは、CIDR と違ってセキュリティグループの中に並ばず、別のリソースになる
   it('Security Group は CloudFront のオリジン向けのプレフィックスリストからの 80 だけを許可する', () => {
     const template = synth('dev');
-    template.hasResourceProperties('AWS::EC2::SecurityGroup', {
-      GroupName: 'nagiyu-livetalk-alb-sg-dev',
-      SecurityGroupIngress: [
-        Match.objectLike({
-          FromPort: 80,
-          ToPort: 80,
-          IpProtocol: 'tcp',
-          SourcePrefixListId: 'pl-3b927c52',
-        }),
-      ],
+    template.resourceCountIs('AWS::EC2::SecurityGroupIngress', 1);
+    template.hasResourceProperties('AWS::EC2::SecurityGroupIngress', {
+      FromPort: 80,
+      ToPort: 80,
+      IpProtocol: 'tcp',
+      SourcePrefixListId: 'pl-3b927c52',
+      GroupId: Match.objectLike({ 'Fn::GetAtt': Match.arrayWith(['GroupId']) }),
     });
   });
 
   it('Security Group は任意の IP からの入りを許可しない', () => {
     const template = synth('dev');
-    const groups = template.findResources('AWS::EC2::SecurityGroup', {
-      Properties: { GroupName: 'nagiyu-livetalk-alb-sg-dev' },
+    template.hasResourceProperties('AWS::EC2::SecurityGroup', {
+      GroupName: 'nagiyu-livetalk-alb-sg-dev',
+      SecurityGroupIngress: Match.absent(),
     });
-    const ingress = Object.values(groups).flatMap(
-      (group) => (group.Properties.SecurityGroupIngress ?? []) as Array<Record<string, unknown>>
-    );
-    expect(ingress.length).toBeGreaterThan(0);
-    for (const rule of ingress) {
-      expect(rule.CidrIp).toBeUndefined();
-      expect(rule.CidrIpv6).toBeUndefined();
-    }
   });
 
   it('SSM Parameter に ALB の各種 ARN / DNS / Security Group を出力する', () => {
