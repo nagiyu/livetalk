@@ -3,7 +3,7 @@ sources:
   - core/src/entities/topic.entity.ts
   - core/src/knowledge/retrieval.ts
   - core/src/constants.ts
-sources_hash: db9719258c27a6f50b19e03a9daf2d086276ebc1678df629c6c4853ff2e1ca89
+sources_hash: 311e4411dd5d4169519b54ff9eb89316780d18d3c1d0cc8f58a7c9e6b07453f9
 ---
 
 # Topic (話題)

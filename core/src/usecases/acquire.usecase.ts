@@ -7,6 +7,7 @@ import {
   ACQUIRE_SELF_STUDY_COOLDOWN_MS,
   ACQUIRE_SELF_STUDY_MIN_CARE,
   EXPLORATION_KNOWN_WEB_FACT_LIMIT,
+  EXPLORATION_OTHER_RECENT_ANGLES_LIMIT,
   EXPLORATION_RECENT_ANGLES_LIMIT,
   EXPLORATION_SELF_FACT_LIMIT,
   STUDY_INACTIVE_WINDOW_HOURS,
@@ -174,9 +175,41 @@ interface ResolveExplorationQueryParams {
   header: Pick<TopicEntity, 'topicId' | 'subject' | 'canonicalSummary'>;
   webFacts: readonly WebFactEntity[];
   recentAngles: readonly string[];
+  otherRecentAngles: readonly string[];
   topicRepo: TopicRepository;
   angleGenerator: IExplorationAngleGenerator;
   today: Date;
+}
+
+/**
+ * ほかの起点で最近探索した角度を、新しい側から集める。
+ *
+ * 探索の新しい起点から順に、各起点の 1 番目の角度、次に 2 番目の角度、と回して集める。
+ * 起点ごとに全件を取ると、件数の上限の内側が直近の数件の起点で埋まり、似た話題の起点の
+ * 角度が入らなくなるためである。起点自身の角度と重なるものは除く。
+ */
+export function collectOtherRecentAngles(
+  explorations: Iterable<ExplorationEntity>,
+  topicId: string,
+  ownAngles: readonly string[],
+  limit: number = EXPLORATION_OTHER_RECENT_ANGLES_LIMIT
+): string[] {
+  const others = [...explorations]
+    .filter((e) => e.topicId !== topicId)
+    .sort((a, b) => b.exploredAt - a.exploredAt);
+  const seen = new Set(ownAngles);
+  const result: string[] = [];
+  const depth = others.reduce((max, e) => Math.max(max, e.recentAngles.length), 0);
+  for (let i = 0; i < depth && result.length < limit; i++) {
+    for (const e of others) {
+      if (result.length >= limit) break;
+      const angle = e.recentAngles[i];
+      if (angle === undefined || seen.has(angle)) continue;
+      seen.add(angle);
+      result.push(angle);
+    }
+  }
+  return result;
 }
 
 /**
@@ -186,7 +219,16 @@ interface ResolveExplorationQueryParams {
  * 例外は投げない。選んだ角度は、dev で質を確かめられるようログに出す。
  */
 async function resolveExplorationQuery(params: ResolveExplorationQueryParams): Promise<string> {
-  const { userId, characterId, header, webFacts, recentAngles, topicRepo, angleGenerator } = params;
+  const {
+    userId,
+    characterId,
+    header,
+    webFacts,
+    recentAngles,
+    otherRecentAngles,
+    topicRepo,
+    angleGenerator,
+  } = params;
   let angle: string | null = null;
   try {
     let selfFactTexts: string[] = [];
@@ -210,6 +252,7 @@ async function resolveExplorationQuery(params: ResolveExplorationQueryParams): P
         (f) => f.text
       ),
       recentAngles,
+      otherRecentAngles,
       today: params.today,
     });
   } catch (err) {
@@ -648,6 +691,11 @@ export async function acquireForUser(
         header,
         webFacts,
         recentAngles,
+        otherRecentAngles: collectOtherRecentAngles(
+          explorations.values(),
+          header.topicId,
+          recentAngles
+        ),
         topicRepo,
         angleGenerator,
         today: nowDate,
@@ -681,17 +729,20 @@ export async function acquireForUser(
       }
 
       // 失敗した起点を毎回試し続けないよう、成否にかかわらず試した事実を残す。
+      const exploration = {
+        userId,
+        characterId,
+        topicId: header.topicId,
+        exploredAt: nowMs,
+        recentAngles: [query, ...recentAngles.filter((a) => a !== query)].slice(
+          0,
+          EXPLORATION_RECENT_ANGLES_LIMIT
+        ),
+      };
+      // 同じ回の後の起点も、この角度を避けられるようにする（保存の成否によらない）。
+      explorations.set(header.topicId, { ...exploration, updatedAt: nowMs });
       try {
-        await explorationRepo.put({
-          userId,
-          characterId,
-          topicId: header.topicId,
-          exploredAt: nowMs,
-          recentAngles: [query, ...recentAngles.filter((a) => a !== query)].slice(
-            0,
-            EXPLORATION_RECENT_ANGLES_LIMIT
-          ),
-        });
+        await explorationRepo.put(exploration);
       } catch (err) {
         logger.warn('[acquire] 探索の記録の保存に失敗しました（続行）', {
           userId,

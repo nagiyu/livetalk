@@ -8,6 +8,7 @@ describe('buildExplorationAnglePrompt', () => {
     selfFactTexts: ['ボカロが好き', '最近ライブに行った'],
     knownWebFactTexts: ['新曲が公開された'],
     recentAngles: ['ボカロ 新作'],
+    otherRecentAngles: ['n-buna 楽曲提供 2026'],
     today: jst(2026, 0, 5),
   };
 
@@ -23,6 +24,7 @@ describe('buildExplorationAnglePrompt', () => {
     expect(user).toContain('- 最近ライブに行った');
     expect(user).toContain('- 新曲が公開された');
     expect(user).toContain('- ボカロ 新作');
+    expect(user).toContain('# ほかの話題で最近探索した角度\n- n-buna 楽曲提供 2026');
   });
 
   it('system に一歩広げる指示と重複回避の指示が入る', () => {
@@ -31,6 +33,8 @@ describe('buildExplorationAnglePrompt', () => {
     expect(system).toContain('一歩広げた');
     expect(system).toContain('重ならない');
     expect(system).toContain('外れてもかまいません');
+    expect(system).toContain('ほかの話題で最近探索した角度');
+    expect(system).toContain('年や季節など一部の語だけを替えたもの');
   });
 
   it('system に気分・体調の話題から気分転換へ広げる指示が入る', () => {
@@ -47,8 +51,9 @@ describe('buildExplorationAnglePrompt', () => {
       selfFactTexts: [],
       knownWebFactTexts: [],
       recentAngles: [],
+      otherRecentAngles: [],
     })[1].content;
 
-    expect(user.match(/\(なし\)/g)).toHaveLength(4);
+    expect(user.match(/\(なし\)/g)).toHaveLength(5);
   });
 });

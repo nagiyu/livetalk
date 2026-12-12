@@ -5,7 +5,7 @@ sources:
   - web/src/lib/server/consent.ts
   - core/src/lib/consent.ts
   - core/src/constants.ts
-sources_hash: 997553d53cd3c2b040342d1c2459b1fb17a18a7fb29b4a0a6fb6ef2f214398c6
+sources_hash: 538a46f0664d2da9f77a59462cc7feadaf2d686d7164b7d720a3266884e645ac
 ---
 
 # 同意 API

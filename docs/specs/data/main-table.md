@@ -25,7 +25,7 @@ sources:
   - core/src/mappers/safety-event.mapper.ts
   - core/src/mappers/notification-event.mapper.ts
   - core/src/mappers/push-subscription.mapper.ts
-sources_hash: ee789033283c76a6dfb591636585a9378394ddca4b20db03085e58880a523d97
+sources_hash: 1e02fe36f8e1a9a52ab8ba79562d25973bb085d324d54fac6db05b888367e486
 ---
 
 # LiveTalk のテーブル

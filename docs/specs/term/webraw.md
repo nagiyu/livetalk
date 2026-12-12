@@ -2,7 +2,7 @@
 sources:
   - core/src/entities/webraw.entity.ts
   - core/src/constants.ts
-sources_hash: 88fec2c8d82866f9bc0852ac8402af5d4240d0ac17b1e8c5cc76b884e3e3d2e9
+sources_hash: da13c3d91a384caa3e420fa8cc2927491ec01fb003aa9a03196db7a8174dbe60
 ---
 
 # WebRaw (Web 取得の生データ)
