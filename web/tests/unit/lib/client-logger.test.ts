@@ -1,4 +1,8 @@
-import { reportClientError } from '@/lib/client-logger';
+import {
+  CLIENT_LOG_EMPTY_MESSAGE,
+  CLIENT_LOG_MAX_MESSAGE_LENGTH,
+  reportClientError,
+} from '@/lib/client-logger';
 
 const mockFetch = jest.fn();
 global.fetch = mockFetch;
@@ -208,5 +212,56 @@ describe('reportClientError: 例外の項目', () => {
     expect(ctx.errorName).toBe('Error');
     expect(ctx.errorMessage).toBe('本物');
     expect(ctx.errorStack).toBe(error.stack);
+  });
+});
+
+describe('reportClientError: message の長さ', () => {
+  function sentMessage(): string {
+    const [, init] = mockFetch.mock.calls[0] as [string, RequestInit];
+    const body = JSON.parse(init.body as string) as Record<string, unknown>;
+    return body.message as string;
+  }
+
+  it('上限ちょうどの message はそのまま送る', () => {
+    const message = 'あ'.repeat(CLIENT_LOG_MAX_MESSAGE_LENGTH);
+
+    reportClientError('error', 'タイトル', message);
+
+    expect(sentMessage()).toBe(message);
+  });
+
+  it('上限を超える message は、上限の長さに切り詰めて末尾に … を付ける', () => {
+    const message = 'あ'.repeat(CLIENT_LOG_MAX_MESSAGE_LENGTH + 1);
+
+    reportClientError('error', 'タイトル', message);
+
+    const sent = sentMessage();
+    expect(sent).toHaveLength(CLIENT_LOG_MAX_MESSAGE_LENGTH);
+    expect(sent).toBe('あ'.repeat(CLIENT_LOG_MAX_MESSAGE_LENGTH - 1) + '…');
+  });
+
+  it('切れ目がサロゲートペアの間に当たるときは、ペアごと落とす', () => {
+    // 切れ目 (上限 - 1) の直前に、サロゲートペアの前半が来るように並べる
+    const message = 'a'.repeat(CLIENT_LOG_MAX_MESSAGE_LENGTH - 2) + '😀'.repeat(10);
+
+    reportClientError('error', 'タイトル', message);
+
+    expect(sentMessage()).toBe('a'.repeat(CLIENT_LOG_MAX_MESSAGE_LENGTH - 2) + '…');
+  });
+
+  it('切り詰めても、例外の文の全体は context の errorMessage に残る', () => {
+    const long = 'x'.repeat(CLIENT_LOG_MAX_MESSAGE_LENGTH * 2);
+
+    reportClientError('error', 'タイトル', long, undefined, { error: new Error(long) });
+
+    const [, init] = mockFetch.mock.calls[0] as [string, RequestInit];
+    const body = JSON.parse(init.body as string) as Record<string, unknown>;
+    expect((body.context as Record<string, unknown>).errorMessage).toBe(long);
+  });
+
+  it('空の message は代わりの文で送る', () => {
+    reportClientError('error', 'タイトル', '');
+
+    expect(sentMessage()).toBe(CLIENT_LOG_EMPTY_MESSAGE);
   });
 });

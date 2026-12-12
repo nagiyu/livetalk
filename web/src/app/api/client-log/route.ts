@@ -13,9 +13,9 @@ import { withApiErrorReporting } from '@/lib/server/api-error-reporting';
 import {
   CLIENT_LOG_ALLOWED_SEVERITIES,
   CLIENT_LOG_ERROR_MESSAGES,
-  CLIENT_LOG_MAX_MESSAGE_LENGTH,
   CLIENT_LOG_MAX_TITLE_LENGTH,
 } from './constants';
+import { CLIENT_LOG_MAX_MESSAGE_LENGTH } from '@/lib/client-logger';
 
 type AllowedSeverity = (typeof CLIENT_LOG_ALLOWED_SEVERITIES)[number];
 
