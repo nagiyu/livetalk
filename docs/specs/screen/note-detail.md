@@ -4,7 +4,7 @@ sources:
   - web/src/components/NoteMarkdown.tsx
   - web/src/lib/notes/messages.ts
   - web/src/lib/notes/api-client.ts
-sources_hash: 40226d52a9f673bf2cdc7a577211efb4141cd93847eafc41cc7baaec792cf54c
+sources_hash: d26f82622b7bed8920b29fa9a53bd670ec42cdea6ddc1458bb6a264181172551
 ---
 
 # ノート詳細画面
@@ -35,7 +35,8 @@ sources_hash: 40226d52a9f673bf2cdc7a577211efb4141cd93847eafc41cc7baaec792cf54c
 ## 状態
 
 - 読み込み中は、読み込みの表示を出す
-- 取得に失敗したときは、赤い文字で「ノートの取得に失敗しました」を出す。ノートがない (404) ときも同じ文言になる
+- ノートがない (404) か、ID の形式が正しくない (400) ときは、赤い文字で「ノートが見つかりませんでした」を出す。読み直しても変わらないので、再試行のボタンは出さない
+- それ以外で取得に失敗したときは、赤い文字で「ノートの取得に失敗しました」と、「もう一度読み込む」のボタンを出す。押すと読み直す
 
 ## 操作
 
@@ -43,6 +44,7 @@ sources_hash: 40226d52a9f673bf2cdc7a577211efb4141cd93847eafc41cc7baaec792cf54c
 |---|---|
 | ← ノート一覧へ | [ノート一覧画面](./notes.md)を開く |
 | 出典のリンク | 出典の URL を別のタブで開く |
+| もう一度読み込む | ノートを読み直す |
 
 - ノートは [ノート API](../api/notes.md) で読む
 
@@ -74,7 +76,7 @@ sources_hash: 40226d52a9f673bf2cdc7a577211efb4141cd93847eafc41cc7baaec792cf54c
 
 ### ノートが見つからないとき
 
-取得の失敗と同じ文言。
+「ノートが見つかりませんでした」を出す。
 
 | スマホ |
 |---|

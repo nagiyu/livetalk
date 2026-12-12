@@ -24,9 +24,18 @@ class MockResizeObserver {
   }
 }
 
-function ScrollArea({ items, onReady }: { items: string[]; onReady?: (fn: () => void) => void }) {
-  const { ref, stickToEnd } = useAutoScrollToEnd<HTMLDivElement>();
+function ScrollArea({
+  items,
+  onReady,
+  onReadyStart,
+}: {
+  items: string[];
+  onReady?: (fn: () => void) => void;
+  onReadyStart?: (fn: () => void) => void;
+}) {
+  const { ref, stickToEnd, scrollToStart } = useAutoScrollToEnd<HTMLDivElement>();
   useEffect(() => onReady?.(stickToEnd), [onReady, stickToEnd]);
+  useEffect(() => onReadyStart?.(scrollToStart), [onReadyStart, scrollToStart]);
   return (
     <div ref={ref} data-testid="area">
       {items.map((item) => (
@@ -147,6 +156,66 @@ describe('useAutoScrollToEnd', () => {
     await flushMutations();
 
     expect(area.scrollTop).toBe(600);
+  });
+
+  describe('scrollToStart', () => {
+    let scrollToStartFn: () => void = () => {};
+    const onReadyStart = (fn: () => void) => {
+      scrollToStartFn = fn;
+    };
+
+    it('先頭へ移り、中身が増えても末尾へ動かない', async () => {
+      const { getByTestId, rerender } = render(
+        <ScrollArea items={['a']} onReadyStart={onReadyStart} />
+      );
+      const area = getByTestId('area');
+      stubLayout(area, { scrollHeight: 500, clientHeight: 140 });
+      scrollTo(area, 360);
+
+      act(() => scrollToStartFn());
+      expect(area.scrollTop).toBe(0);
+
+      rerender(<ScrollArea items={['a', 'b']} onReadyStart={onReadyStart} />);
+      await flushMutations();
+      expect(area.scrollTop).toBe(0);
+    });
+
+    it('末尾まで戻ると追従を再開する', async () => {
+      const { getByTestId, rerender } = render(
+        <ScrollArea items={['a']} onReadyStart={onReadyStart} />
+      );
+      const area = getByTestId('area');
+      stubLayout(area, { scrollHeight: 500, clientHeight: 140 });
+      act(() => scrollToStartFn());
+      scrollTo(area, 360);
+
+      rerender(<ScrollArea items={['a', 'b']} onReadyStart={onReadyStart} />);
+      await flushMutations();
+      expect(area.scrollTop).toBe(500);
+    });
+
+    it('stickToEnd で追従を再開する', async () => {
+      let stickToEndFn: () => void = () => {};
+      const { getByTestId, rerender } = render(
+        <ScrollArea
+          items={['a']}
+          onReady={(fn) => {
+            stickToEndFn = fn;
+          }}
+          onReadyStart={onReadyStart}
+        />
+      );
+      const area = getByTestId('area');
+      stubLayout(area, { scrollHeight: 500, clientHeight: 140 });
+      act(() => scrollToStartFn());
+      act(() => stickToEndFn());
+      expect(area.scrollTop).toBe(500);
+
+      stubLayout(area, { scrollHeight: 600, clientHeight: 140 });
+      rerender(<ScrollArea items={['a', 'b']} onReadyStart={onReadyStart} />);
+      await flushMutations();
+      expect(area.scrollTop).toBe(600);
+    });
   });
 
   it('領域の高さが変わったとき、末尾にいれば末尾に合わせ直す', () => {
