@@ -5,6 +5,7 @@ import {
   buildCriticalNotificationMessage,
   buildNotificationMessage,
   buildSuggestedReply,
+  canNotifyCritical,
   detectCriticalTopic,
   shouldNotifyNow,
   getAllCharacterIds,
@@ -427,15 +428,30 @@ async function evaluateCharacter(params: {
   // 予定の日付が記録に無い旧データは、判定側で話題ごと送り済みとして扱われる。
   const sentCriticals = toSentCriticals(charNotifEvents);
 
+  // 就寝中・今日の上限到達の回は shouldNotifyNow が重要通知の候補を使わないため、
+  // 結果を捨てる LLM 判定を呼ばない (候補の読み取りと鮮度確認の依頼は上で済んでいる)。
   // topics が空なら候補も空になり、LLM は呼ばれず critical は発火しない。
-  const escalation = await detectCriticalTopic({
-    candidates: criticalCandidates,
-    careThreshold: NOTIFY_CRITICAL_CARE_THRESHOLD,
-    llmClient,
-    now,
-    sentCriticals,
-  });
-  const criticalTopicId = escalation.isCritical ? (escalation.topicId ?? undefined) : undefined;
+  const escalation = canNotifyCritical({ lifecycle, notificationEvents: charNotifEvents, now })
+    ? await detectCriticalTopic({
+        candidates: criticalCandidates,
+        careThreshold: NOTIFY_CRITICAL_CARE_THRESHOLD,
+        llmClient,
+        now,
+        sentCriticals,
+        saveJudgment: async (fact, judgedOn, eventDate) =>
+          topicRepo.updateWebFactEscalationJudgment(
+            {
+              userId: fact.userId,
+              characterId: fact.characterId,
+              topicId: fact.topicId,
+              factId: fact.factId,
+            },
+            judgedOn,
+            eventDate
+          ),
+      })
+    : null;
+  const criticalTopicId = escalation?.isCritical ? (escalation.topicId ?? undefined) : undefined;
 
   // 発火判定（このキャラの履歴のみで判定）
   const decision = shouldNotifyNow({
@@ -476,7 +492,7 @@ async function evaluateCharacter(params: {
     body = msg.body;
     topicId = decision.topicId;
     eventDate =
-      escalation.topicId === decision.topicId ? (escalation.eventDate ?? undefined) : undefined;
+      escalation?.topicId === decision.topicId ? (escalation.eventDate ?? undefined) : undefined;
     suggestedReply = buildSuggestedReply(topic?.subject);
   } else {
     // 直近で使用済みの TopicID を避けてネタを選ぶ（同じ話題の連発を抑制）

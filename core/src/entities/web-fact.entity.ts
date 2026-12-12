@@ -33,6 +33,16 @@ export interface WebFactEntity {
   /** 観測（取得）時刻（Unix ms） */
   observedAt: number;
   createdAt: number;
+  /**
+   * 重要通知の判定で予定の日付を取り出した日 (JST の YYYY-MM-DD)。未判定・旧データは undefined。
+   * 取り出し結果は fact の本文と判定した日だけで決まるため、同じ日は LLM を呼ばず使い回す。
+   */
+  escalationJudgedOn?: string;
+  /**
+   * `escalationJudgedOn` の日に取り出した予定の日付 (YYYY-MM-DD)。日付が無かったときは null。
+   * `escalationJudgedOn` が undefined のときは意味を持たない。
+   */
+  escalationEventDate?: string | null;
 }
 
 /**

@@ -110,6 +110,7 @@ const withFailingPutSelfFact = (repo: TopicRepository): TopicRepository => ({
   updateWebFactNextReview: repo.updateWebFactNextReview.bind(repo),
   deleteWebFact: repo.deleteWebFact.bind(repo),
   updateWebFactObservation: repo.updateWebFactObservation.bind(repo),
+  updateWebFactEscalationJudgment: repo.updateWebFactEscalationJudgment.bind(repo),
 });
 
 /**
@@ -131,6 +132,7 @@ const withNullGetTopic = (repo: TopicRepository): TopicRepository => ({
   updateWebFactNextReview: repo.updateWebFactNextReview.bind(repo),
   deleteWebFact: repo.deleteWebFact.bind(repo),
   updateWebFactObservation: repo.updateWebFactObservation.bind(repo),
+  updateWebFactEscalationJudgment: repo.updateWebFactEscalationJudgment.bind(repo),
 });
 
 describe('consolidate', () => {

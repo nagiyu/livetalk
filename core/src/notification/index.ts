@@ -1,4 +1,5 @@
 export {
+  canNotifyCritical,
   shouldNotifyNow,
   computeNextEarliestAt,
   resolveNotifyMessageSinceMs,

@@ -213,6 +213,28 @@ export class InMemoryTopicRepository implements TopicRepository {
     }
   }
 
+  public async updateWebFactEscalationJudgment(
+    key: WebFactKey,
+    judgedOn: string,
+    eventDate: string | null
+  ): Promise<void> {
+    try {
+      await this.webFactStore.update(key, {
+        escalationJudgedOn: judgedOn,
+        escalationEventDate: eventDate,
+      });
+    } catch (error) {
+      if (error instanceof EntityNotFoundError) {
+        logger.warn(
+          '[InMemoryTopicRepository] updateWebFactEscalationJudgment: 対象 WEB fact が存在しません',
+          { key }
+        );
+        return;
+      }
+      throw error;
+    }
+  }
+
   public async updateWebFactNextReview(key: WebFactKey, nextReview: number): Promise<void> {
     try {
       await this.webFactStore.update(key, { nextReview });

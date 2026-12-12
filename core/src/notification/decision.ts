@@ -232,6 +232,37 @@ export function resolveNotifyMessageSinceMs(now: Date): number {
 }
 
 /**
+ * 睡眠帯かどうかを返す。shouldNotifyNow と canNotifyCritical が同じ判定を共有する。
+ */
+function isSleeping(lifecycle: LifecycleEntity, now: Date): boolean {
+  const bedtime = lifecycle.bedtime ?? LIFECYCLE_DEFAULT_BEDTIME;
+  const wakeUpTime = lifecycle.wakeUpTime ?? LIFECYCLE_DEFAULT_WAKE_UP_TIME;
+  return resolveLifecycleState(now, bedtime, wakeUpTime) === 'sleeping';
+}
+
+/** 今日の重要通知が上限に達していないかを返す。 */
+function isBelowCriticalDailyCap(
+  notificationEvents: NotificationEventEntity[],
+  now: Date
+): boolean {
+  return countTodayNotifications(notificationEvents, 'critical', now) < NOTIFY_DAILY_CRITICAL_CAP;
+}
+
+/**
+ * 重要通知を出せる回かを返す (純粋関数)。
+ *
+ * 睡眠中でなく、今日の重要通知が上限未満なら true。
+ * false の回は重要通知の候補が使われないため、候補の判定 (LLM 呼び出し) を省くのに使う。
+ * shouldNotifyNow と同じ計算を共有し、判定がずれないようにする。
+ */
+export function canNotifyCritical(
+  input: Pick<NotifyDecisionInput, 'lifecycle' | 'notificationEvents' | 'now'>
+): boolean {
+  const { lifecycle, notificationEvents, now } = input;
+  return !isSleeping(lifecycle, now) && isBelowCriticalDailyCap(notificationEvents, now);
+}
+
+/**
  * 平常通知の発火判定（純粋関数）。
  *
  * 判定順序:
@@ -249,17 +280,13 @@ export function shouldNotifyNow(input: NotifyDecisionInput): NotifyDecision {
   const { userMessages, lifecycle, notificationEvents, criticalTopicId, now } = input;
 
   // 1. 睡眠帯チェック（クリティカル・平常問わず最優先）
-  const bedtime = lifecycle.bedtime ?? LIFECYCLE_DEFAULT_BEDTIME;
-  const wakeUpTime = lifecycle.wakeUpTime ?? LIFECYCLE_DEFAULT_WAKE_UP_TIME;
-  const lifecycleState = resolveLifecycleState(now, bedtime, wakeUpTime);
-  if (lifecycleState === 'sleeping') {
+  if (isSleeping(lifecycle, now)) {
     return { notify: false, reason: 'sleeping' };
   }
 
   // 2. クリティカル判定（睡眠帯以外は時間帯・間隔ゲートをバイパス）
   if (criticalTopicId) {
-    const todayCritical = countTodayNotifications(notificationEvents, 'critical', now);
-    if (todayCritical < NOTIFY_DAILY_CRITICAL_CAP) {
+    if (isBelowCriticalDailyCap(notificationEvents, now)) {
       return { notify: true, kind: 'critical', topicId: criticalTopicId };
     }
     // cap 到達時は平常判定へフォールスルー
