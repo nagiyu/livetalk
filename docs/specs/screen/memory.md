@@ -6,7 +6,7 @@ sources:
   - web/src/components/MemoryDeleteDialog.tsx
   - web/src/lib/memory/messages.ts
   - web/src/lib/memory/api-client.ts
-sources_hash: a3360562da49de79452602f52cda2dec5161675b66a3c656f265b663b8b0abf4
+sources_hash: 8b06ce13eb3bcad743d5aefca375df715a91937c85b93cfafde1687b96591f33
 ---
 
 # 記憶画面
@@ -43,7 +43,7 @@ sources_hash: a3360562da49de79452602f52cda2dec5161675b66a3c656f265b663b8b0abf4
 
 | 操作 | 結果 |
 |---|---|
-| 削除のボタン | 確認のダイアログを開く。「この記憶を削除しますか？」「「{文}」を忘れます。元には戻せません。」と、削除すると以降の会話に出てこなくなり、元に戻せない旨の注意を出す |
+| 削除のボタン | 確認のダイアログを開く。「この記憶を削除しますか？」「「{文}」を忘れます。」と、削除すると以降の会話に出てこなくなり、元に戻せない旨の注意を出す |
 | 確認の「削除」 | [記憶 API](../api/memory.md) で削除し、一覧を読み直してダイアログを閉じる。削除に失敗したときは、ダイアログの中に「覚えていることの削除に失敗しました」を出し、閉じない |
 | 「キャンセル」 | 閉じる |
 
