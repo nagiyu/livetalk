@@ -5,6 +5,8 @@ import {
   InMemoryWebRawRepository,
   InMemoryConsolidationCursorRepository,
   InMemoryProfileRepository,
+  LIVETALK_PRIVACY_VERSION,
+  LIVETALK_TERMS_VERSION,
   InMemoryNoteRepository,
   InMemoryNoteSkipRepository,
   type ILLMClient,
@@ -14,6 +16,13 @@ import {
   consolidateAllConversations,
   type ConsolidateAllConversationsParams,
 } from '../../../src/usecases/consolidate-conversations.usecase.js';
+
+/** 現行の版に同意済みで有効な同意 */
+const validConsents = {
+  termsAgreed: { version: LIVETALK_TERMS_VERSION, agreedAt: 1 },
+  privacyAgreed: { version: LIVETALK_PRIVACY_VERSION, agreedAt: 1 },
+  ageVerified: { value: true, verifiedAt: 1 },
+};
 
 const fixedNow = 1_750_000_000_000;
 let tick = fixedNow;
@@ -96,7 +105,7 @@ const makeProfileRepoWithUsers = async (userIds: string[]): Promise<InMemoryProf
   const nowMs = () => fixedNow;
   const profileRepo = new InMemoryProfileRepository(store, nowMs);
   for (const id of userIds) {
-    await profileRepo.upsert({ userId: id });
+    await profileRepo.upsert({ userId: id }, { consents: validConsents });
   }
   return profileRepo;
 };
@@ -145,8 +154,8 @@ describe('consolidateAllConversations', () => {
       makeRepos(store);
     tick = fixedNow;
     await messageRepo.create({ userId: 'u1', characterId: 'hiyori', role: 'user', text: 'hello' });
-    await profileRepo.upsert({ userId: 'u1' });
-    await profileRepo.upsert({ userId: 'u2' });
+    await profileRepo.upsert({ userId: 'u1' }, { consents: validConsents });
+    await profileRepo.upsert({ userId: 'u2' }, { consents: validConsents });
 
     const result = await consolidateAllConversations({
       profileRepo,
@@ -192,8 +201,8 @@ describe('consolidateAllConversations', () => {
     await messageRepo.create({ userId: 'u1', characterId: 'hiyori', role: 'user', text: 'hi' });
     tick++;
     await messageRepo.create({ userId: 'u2', characterId: 'hiyori', role: 'user', text: 'hi2' });
-    await profileRepo.upsert({ userId: 'u1' });
-    await profileRepo.upsert({ userId: 'u2' });
+    await profileRepo.upsert({ userId: 'u1' }, { consents: validConsents });
+    await profileRepo.upsert({ userId: 'u2' }, { consents: validConsents });
 
     const result = await consolidateAllConversations({
       profileRepo,
@@ -239,7 +248,7 @@ describe('consolidateAllConversations', () => {
     await messageRepo.create({ userId: 'u1', characterId: 'hiyori', role: 'user', text: 'hi' });
     tick++;
     await messageRepo.create({ userId: 'u1', characterId: 'ageha', role: 'user', text: 'hi2' });
-    await profileRepo.upsert({ userId: 'u1' });
+    await profileRepo.upsert({ userId: 'u1' }, { consents: validConsents });
 
     const result = await consolidateAllConversations({
       profileRepo,
@@ -278,7 +287,7 @@ describe('consolidateAllConversations', () => {
       role: 'user',
       text: 'ageha msg',
     });
-    await profileRepo.upsert({ userId: 'u1' });
+    await profileRepo.upsert({ userId: 'u1' }, { consents: validConsents });
 
     const result = await consolidateAllConversations({
       profileRepo,
@@ -323,7 +332,7 @@ describe('consolidateAllConversations', () => {
     await messageRepo.create({ userId: 'u1', characterId: 'hiyori', role: 'user', text: 'hello' });
     tick++;
     await messageRepo.create({ userId: 'u1', characterId: 'ageha', role: 'user', text: 'hey' });
-    await profileRepo.upsert({ userId: 'u1' });
+    await profileRepo.upsert({ userId: 'u1' }, { consents: validConsents });
 
     await consolidateAllConversations({
       profileRepo,
@@ -348,8 +357,8 @@ describe('consolidateAllConversations', () => {
       makeRepos(store);
     tick = fixedNow;
     await messageRepo.create({ userId: 'u1', characterId: 'hiyori', role: 'user', text: 'hello' });
-    await profileRepo.upsert({ userId: 'u1' });
-    await profileRepo.upsert({ userId: 'u2' });
+    await profileRepo.upsert({ userId: 'u1' }, { consents: validConsents });
+    await profileRepo.upsert({ userId: 'u2' }, { consents: validConsents });
 
     const result = await consolidateAllConversations({
       profileRepo,
@@ -442,7 +451,7 @@ describe('consolidateAllConversations', () => {
         role: 'user',
         text: 'コーヒーについてもっと教えて',
       });
-      await profileRepo.upsert({ userId: 'u1' });
+      await profileRepo.upsert({ userId: 'u1' }, { consents: validConsents });
 
       const llmClient = makeMergeAndLetterClient({
         skip: false,
@@ -488,7 +497,7 @@ describe('consolidateAllConversations', () => {
         role: 'user',
         text: 'コーヒーについてもっと教えて',
       });
-      await profileRepo.upsert({ userId: 'u1' });
+      await profileRepo.upsert({ userId: 'u1' }, { consents: validConsents });
 
       jest.spyOn(noteRepo, 'put').mockRejectedValueOnce(new Error('note put failed'));
 
@@ -515,6 +524,79 @@ describe('consolidateAllConversations', () => {
       expect(result.generatedNotes).toBe(0);
       expect(result.processedUsers).toBe(1);
       expect(result.failedUsers).toBe(0);
+    });
+  });
+
+  describe('同意の確認', () => {
+    it('同意が無い・版が古い利用者はスキップし、LLM も集約も呼ばない', async () => {
+      const llmClient = makeLLMClient();
+      const {
+        topicRepo,
+        messageRepo,
+        webRawRepo,
+        cursorRepo,
+        profileRepo,
+        noteRepo,
+        noteSkipRepo,
+      } = makeRepos();
+      await messageRepo.create({ userId: 'none', characterId: 'hiyori', role: 'user', text: 'a' });
+      await messageRepo.create({ userId: 'old', characterId: 'hiyori', role: 'user', text: 'b' });
+      await profileRepo.upsert({ userId: 'none' });
+      await profileRepo.upsert(
+        { userId: 'old' },
+        { consents: { ...validConsents, privacyAgreed: { version: 'old', agreedAt: 1 } } }
+      );
+      const listSpy = jest.spyOn(messageRepo, 'listSince');
+
+      const result = await consolidateAllConversations({
+        profileRepo,
+        topicRepo,
+        messageRepo,
+        webRawRepo,
+        cursorRepo,
+        noteRepo,
+        noteSkipRepo,
+        llmClient,
+        embeddingClient: makeEmbeddingClient(),
+      });
+
+      expect(result.skippedUsers).toBe(2);
+      expect(result.processedUsers).toBe(0);
+      expect(result.failedUsers).toBe(0);
+      expect(llmClient.chatStructuredCalls).toBe(0);
+      expect(listSpy).not.toHaveBeenCalled();
+    });
+
+    it('プロフィールの読み取りに失敗した利用者は処理せず failed に数える', async () => {
+      const llmClient = makeLLMClient();
+      const {
+        topicRepo,
+        messageRepo,
+        webRawRepo,
+        cursorRepo,
+        profileRepo,
+        noteRepo,
+        noteSkipRepo,
+      } = makeRepos();
+      await messageRepo.create({ userId: 'u1', characterId: 'hiyori', role: 'user', text: 'a' });
+      await profileRepo.upsert({ userId: 'u1' }, { consents: validConsents });
+      jest.spyOn(profileRepo, 'getById').mockRejectedValue(new Error('読み取り失敗'));
+
+      const result = await consolidateAllConversations({
+        profileRepo,
+        topicRepo,
+        messageRepo,
+        webRawRepo,
+        cursorRepo,
+        noteRepo,
+        noteSkipRepo,
+        llmClient,
+        embeddingClient: makeEmbeddingClient(),
+      });
+
+      expect(result.failedUsers).toBe(1);
+      expect(result.failedUserIds).toEqual(['u1']);
+      expect(llmClient.chatStructuredCalls).toBe(0);
     });
   });
 });

@@ -9,6 +9,7 @@ import {
   type NoteSkipRepository,
   type ProfileRepository,
 } from '@nagiyu/livetalk-core';
+import { hasValidConsent } from './consent.js';
 
 export type ConsolidateAllConversationsParams = Omit<ConsolidateParams, 'characterName'> & {
   profileRepo: ProfileRepository;
@@ -28,11 +29,13 @@ export interface ConsolidateAllConversationsResult {
 }
 
 /**
- * 全アクティブユーザーの全キャラクターについて、未集約データ（Message / WebRaw）を
+ * 同意が有効な全アクティブユーザーの全キャラクターについて、未集約データ（Message / WebRaw）を
  * Topic 中心モデルへ集約する（リブトーク知識再設計 P1 / #3697）。
  *
- * ProfileRepository（GSI1）でユーザーを列挙し、各ユーザーについて全キャラクターの
- * 未集約データを集約する。キャラクターごとに処理し、あるキャラクターで失敗しても
+ * ProfileRepository（GSI1）でユーザーを列挙し、利用規約・プライバシーポリシーへの同意が
+ * 現行の版で有効な各ユーザーについて全キャラクターの未集約データを集約する。
+ * 同意が有効でないユーザーは skippedUsers に数えて処理しない。同意の確認（プロフィールの読み取り）に
+ * 失敗したユーザーは、通さずに失敗として数える。キャラクターごとに処理し、あるキャラクターで失敗しても
  * 他キャラクターの処理を継続する（`compressAllConversations` と同じ fail-warn 方針）。
  *
  * 集約（Topic 更新）が実行された直後は「贈り時」のため、後段でノート生成
@@ -77,6 +80,14 @@ export async function consolidateAllConversations(
     let hasConsolidated = false;
 
     try {
+      // 同意は規約上のゲートなので、キャラクターの走査より前に判定する。読み取りに失敗したら外側の catch で失敗として数える
+      const profile = await profileRepo.getById({ userId });
+      if (!hasValidConsent(profile)) {
+        logger.info('[consolidateAllConversations] 同意が有効でない利用者をスキップ', { userId });
+        result.skippedUsers++;
+        continue;
+      }
+
       for (const characterId of allCharacterIds) {
         const characterDef = getCharacterDefinitionById(characterId);
         if (!characterDef) {

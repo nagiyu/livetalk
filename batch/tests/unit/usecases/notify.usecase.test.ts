@@ -90,11 +90,32 @@ jest.mock('@nagiyu/livetalk-core', () => ({
     jest.requireActual('@nagiyu/livetalk-core').resolveNotifyMessageSinceMs,
   NOTIFY_EVENT_READ_LIMIT: jest.requireActual('@nagiyu/livetalk-core').NOTIFY_EVENT_READ_LIMIT,
   NOTIFY_SESSION_GAP_MINUTES: 60,
+  // 同意の判定は純粋関数なので実物を使う
+  isConsentValid: jest.requireActual('@nagiyu/livetalk-core').isConsentValid,
+  LIVETALK_TERMS_VERSION: jest.requireActual('@nagiyu/livetalk-core').LIVETALK_TERMS_VERSION,
+  LIVETALK_PRIVACY_VERSION: jest.requireActual('@nagiyu/livetalk-core').LIVETALK_PRIVACY_VERSION,
 }));
+
+/** 現行の版に同意済みで有効な同意 */
+const validConsents = {
+  termsAgreed: {
+    version: jest.requireActual('@nagiyu/livetalk-core').LIVETALK_TERMS_VERSION,
+    agreedAt: 1,
+  },
+  privacyAgreed: {
+    version: jest.requireActual('@nagiyu/livetalk-core').LIVETALK_PRIVACY_VERSION,
+    agreedAt: 1,
+  },
+  ageVerified: { value: true, verifiedAt: 1 },
+};
 
 function makeProfileRepo(userIds: string[] = ['u1']) {
   return {
     listAllUserIds: jest.fn().mockResolvedValue(userIds),
+    getById: jest.fn().mockImplementation(async ({ userId }: { userId: string }) => ({
+      userId,
+      consents: validConsents,
+    })),
   };
 }
 
@@ -1453,5 +1474,66 @@ describe('通知で使われた Topic の鮮度確認', () => {
     expect(topicRepo.listTopicHeadersByCareDesc).not.toHaveBeenCalled();
     expect(listWebFacts).not.toHaveBeenCalled();
     expect(freshnessRepo.put).not.toHaveBeenCalled();
+  });
+});
+
+describe('同意の確認', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockGetAllCharacterIds.mockReturnValue(['hiyori']);
+  });
+
+  it.each([
+    ['同意が無い', { userId: 'u1' }],
+    [
+      '版が古い',
+      {
+        userId: 'u1',
+        consents: { ...validConsents, termsAgreed: { version: 'old', agreedAt: 1 } },
+      },
+    ],
+    ['プロフィールが無い', null],
+  ])('%s利用者はスキップし、Push 購読の取得以降を呼ばない', async (_label, profile) => {
+    const profileRepo = makeProfileRepo();
+    profileRepo.getById.mockResolvedValue(profile);
+    const pushSubscriptionRepo = makePushSubscriptionRepo();
+    const notifEventRepo = makeNotifEventRepo();
+    const lifecycleRepo = makeLifecycleRepo();
+
+    const { notifyAllUsers } = await import('../../../src/usecases/notify.usecase.js');
+    const result = await notifyAllUsers(
+      makeParams({
+        profileRepo: profileRepo as never,
+        pushSubscriptionRepo: pushSubscriptionRepo as never,
+        notifEventRepo: notifEventRepo as never,
+        lifecycleRepo: lifecycleRepo as never,
+      })
+    );
+
+    expect(result.skippedUsers).toBe(1);
+    expect(result.notifiedUsers).toBe(0);
+    expect(result.failedUsers).toBe(0);
+    expect(pushSubscriptionRepo.listByUser).not.toHaveBeenCalled();
+    expect(notifEventRepo.listByUser).not.toHaveBeenCalled();
+    expect(lifecycleRepo.get).not.toHaveBeenCalled();
+    expect(mockSendWebPush).not.toHaveBeenCalled();
+  });
+
+  it('プロフィールの読み取りに失敗した利用者は処理せず failed に数える', async () => {
+    const profileRepo = makeProfileRepo();
+    profileRepo.getById.mockRejectedValue(new Error('読み取り失敗'));
+    const pushSubscriptionRepo = makePushSubscriptionRepo();
+
+    const { notifyAllUsers } = await import('../../../src/usecases/notify.usecase.js');
+    const result = await notifyAllUsers(
+      makeParams({
+        profileRepo: profileRepo as never,
+        pushSubscriptionRepo: pushSubscriptionRepo as never,
+      })
+    );
+
+    expect(result.failedUsers).toBe(1);
+    expect(result.failedUserIds).toEqual(['u1']);
+    expect(pushSubscriptionRepo.listByUser).not.toHaveBeenCalled();
   });
 });
