@@ -27,7 +27,7 @@
   "devDependencies": {
     "@jest/types": "^30.3.0",
     "@nagiyu/eslint-config": "^0.2.0",
-    "@nagiyu/toolchain": "^0.2.0",
+    "@nagiyu/toolchain": "^0.3.0",
     "@nagiyu/tsconfig": "^0.2.0",
     "mermaid": "^12.3.0",
     "vitepress": "^1.6.4",
