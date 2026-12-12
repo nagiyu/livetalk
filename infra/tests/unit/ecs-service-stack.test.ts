@@ -85,10 +85,16 @@ describe('LiveTalkEcsServiceStack', () => {
         Match.objectLike({
           Name: 'voicevox',
           Image:
-            'voicevox/voicevox_engine:cpu-0.25.2@sha256:eb8c7f46a7d01217d1ff2b6f018261faedeceded3cc756b4fbbf371791ad6c90',
+            'voicevox/voicevox_engine:cpu-0.26.2@sha256:5bab72a79a45f2ad899a531200042800e149670d3b2ad7a5a1d66e5671ddfd3b',
           Essential: true,
           PortMappings: Match.arrayWith([Match.objectLike({ ContainerPort: 50021 })]),
           HealthCheck: Match.objectLike({
+            Command: [
+              'CMD',
+              'bash',
+              '-c',
+              "exec 3<>/dev/tcp/127.0.0.1/50021 && printf 'GET /version HTTP/1.0\\r\\n\\r\\n' >&3 && head -n 1 <&3 | grep -q ' 200 '",
+            ],
             StartPeriod: 60,
           }),
         }),
