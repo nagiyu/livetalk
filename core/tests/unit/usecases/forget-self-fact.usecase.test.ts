@@ -65,7 +65,7 @@ describe('forgetSelfFact', () => {
 
     await forgetSelfFact(
       { userId: 'u1', characterId: 'hiyori', topicId: 'TOPIC-1', factId: fact1.factId },
-      { topicRepository: repo, llmClient }
+      { topicRepository: repo, getLLMClient: () => llmClient }
     );
 
     const remaining = await repo.listSelfFacts('u1', 'hiyori', 'TOPIC-1');
@@ -78,7 +78,7 @@ describe('forgetSelfFact', () => {
 
     await forgetSelfFact(
       { userId: 'u1', characterId: 'hiyori', topicId: 'TOPIC-1', factId: fact1.factId },
-      { topicRepository: repo, llmClient }
+      { topicRepository: repo, getLLMClient: () => llmClient }
     );
 
     const updated = await repo.getTopic({
@@ -111,7 +111,7 @@ describe('forgetSelfFact', () => {
 
     await forgetSelfFact(
       { userId: 'u1', characterId: 'hiyori', topicId: 'TOPIC-1', factId: fact1.factId },
-      { topicRepository: repo, llmClient }
+      { topicRepository: repo, getLLMClient: () => llmClient }
     );
 
     const promptText = JSON.stringify((llmClient.chatStructured as jest.Mock).mock.calls[0][0]);
@@ -142,7 +142,7 @@ describe('forgetSelfFact', () => {
 
     await forgetSelfFact(
       { userId: 'u1', characterId: 'hiyori', topicId: 'TOPIC-1', factId: fact1.factId },
-      { topicRepository: repo, llmClient }
+      { topicRepository: repo, getLLMClient: () => llmClient }
     );
 
     expect(llmClient.chatStructured).toHaveBeenCalledTimes(1);
@@ -154,7 +154,7 @@ describe('forgetSelfFact', () => {
 
     await forgetSelfFact(
       { userId: 'u1', characterId: 'hiyori', topicId: 'TOPIC-1', factId: fact1.factId },
-      { topicRepository: repo, llmClient }
+      { topicRepository: repo, getLLMClient: () => llmClient }
     );
 
     const updated = await repo.getTopic({
@@ -184,7 +184,7 @@ describe('forgetSelfFact', () => {
 
     await forgetSelfFact(
       { userId: 'u1', characterId: 'hiyori', topicId: 'TOPIC-1', factId: fact1.factId },
-      { topicRepository: repo, llmClient }
+      { topicRepository: repo, getLLMClient: () => llmClient }
     );
 
     expect(putCallCount).toBe(2);
@@ -207,7 +207,7 @@ describe('forgetSelfFact', () => {
     await expect(
       forgetSelfFact(
         { userId: 'u1', characterId: 'hiyori', topicId: 'TOPIC-1', factId: fact1.factId },
-        { topicRepository: repo, llmClient, maxRetries: 2 }
+        { topicRepository: repo, getLLMClient: () => llmClient, maxRetries: 2 }
       )
     ).rejects.toBeInstanceOf(OptimisticLockError);
   });
@@ -223,7 +223,7 @@ describe('forgetSelfFact', () => {
     await expect(
       forgetSelfFact(
         { userId: 'u1', characterId: 'hiyori', topicId: 'TOPIC-1', factId: fact1.factId },
-        { topicRepository: repo, llmClient }
+        { topicRepository: repo, getLLMClient: () => llmClient }
       )
     ).rejects.toThrow('別のエラー');
   });
@@ -234,12 +234,12 @@ describe('forgetSelfFact', () => {
     const key = { userId: 'u1', characterId: 'hiyori', topicId: 'TOPIC-1', factId: fact1.factId };
     // 1 回目は要約の保存で失敗し、SELF fact だけが消えた状態を作る
     jest.spyOn(repo, 'putTopic').mockRejectedValueOnce(new Error('LLM 後の保存に失敗'));
-    await expect(forgetSelfFact(key, { topicRepository: repo, llmClient })).rejects.toThrow(
-      'LLM 後の保存に失敗'
-    );
+    await expect(
+      forgetSelfFact(key, { topicRepository: repo, getLLMClient: () => llmClient })
+    ).rejects.toThrow('LLM 後の保存に失敗');
 
     await expect(
-      forgetSelfFact(key, { topicRepository: repo, llmClient })
+      forgetSelfFact(key, { topicRepository: repo, getLLMClient: () => llmClient })
     ).resolves.toBeUndefined();
 
     const bundle = await repo.getTopicBundle({
@@ -251,16 +251,19 @@ describe('forgetSelfFact', () => {
     expect(bundle.selfFacts.map((f) => f.factId)).not.toContain(fact1.factId);
   });
 
-  it('SELF fact も Topic もなければ EntityNotFoundError を投げ、要約を再生成しない', async () => {
-    const llmClient = makeLLMClient();
+  it('SELF fact も Topic もなければ EntityNotFoundError を投げ、LLM のクライアントを作らない', async () => {
+    // LLM の設定が無い環境を模す: クライアントを作ろうとすると失敗する
+    const getLLMClient = jest.fn((): ILLMClient => {
+      throw new Error('OPENAI_API_KEY が無い');
+    });
 
     await expect(
       forgetSelfFact(
         { userId: 'u1', characterId: 'hiyori', topicId: 'MISSING-TOPIC', factId: 'missing' },
-        { topicRepository: repo, llmClient }
+        { topicRepository: repo, getLLMClient }
       )
     ).rejects.toBeInstanceOf(EntityNotFoundError);
-    expect(llmClient.chatStructured).not.toHaveBeenCalled();
+    expect(getLLMClient).not.toHaveBeenCalled();
   });
 
   it('SELF fact の削除で EntityNotFoundError 以外が起きたらそのまま投げる', async () => {
@@ -271,7 +274,7 @@ describe('forgetSelfFact', () => {
     await expect(
       forgetSelfFact(
         { userId: 'u1', characterId: 'hiyori', topicId: 'TOPIC-1', factId: fact1.factId },
-        { topicRepository: repo, llmClient }
+        { topicRepository: repo, getLLMClient: () => llmClient }
       )
     ).rejects.toThrow('DB 障害');
     expect(llmClient.chatStructured).not.toHaveBeenCalled();
@@ -296,7 +299,7 @@ describe('forgetSelfFact', () => {
     await expect(
       forgetSelfFact(
         { userId: 'u1', characterId: 'hiyori', topicId: 'TOPIC-1', factId: fact1.factId },
-        { topicRepository: repo, llmClient }
+        { topicRepository: repo, getLLMClient: () => llmClient }
       )
     ).resolves.toBeUndefined();
     expect(bundleCallCount).toBe(2);
@@ -314,7 +317,7 @@ describe('forgetSelfFact', () => {
 
     await forgetSelfFact(
       { userId: 'u1', characterId: 'hiyori', topicId: 'TOPIC-1', factId: fact1.factId },
-      { topicRepository: repo, llmClient }
+      { topicRepository: repo, getLLMClient: () => llmClient }
     );
 
     expect(llmClient.chatStructured).not.toHaveBeenCalled();
@@ -342,7 +345,7 @@ describe('forgetSelfFact', () => {
 
     await forgetSelfFact(
       { userId: 'u1', characterId: 'hiyori', topicId: topic.topicId, factId: fact.factId },
-      { topicRepository: repo, llmClient }
+      { topicRepository: repo, getLLMClient: () => llmClient }
     );
 
     expect(llmClient.chatStructured).not.toHaveBeenCalled();

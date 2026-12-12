@@ -35,7 +35,7 @@ export const DELETE = withApiErrorReporting(
     try {
       await forgetSelfFact(key, {
         topicRepository: createTopicRepository(),
-        llmClient: getLLMClient(),
+        getLLMClient,
       });
     } catch (error) {
       if (error instanceof EntityNotFoundError) {
