@@ -1,6 +1,14 @@
 import { buildErrorContext } from '@nagiyu/common';
 import type { ErrorSeverity } from '@nagiyu/common';
 
+/** クライアントログ API が受け付ける message の最大長 (UTF-16 のコード単位の数) */
+export const CLIENT_LOG_MAX_MESSAGE_LENGTH = 1000;
+
+/** message が空のときに代わりに送る文 */
+export const CLIENT_LOG_EMPTY_MESSAGE = '(メッセージなし)';
+
+const TRUNCATION_MARK = '…';
+
 export type ClientSeverity = Extract<ErrorSeverity, 'warning' | 'error' | 'critical'>;
 
 export interface ClientErrorContext {
@@ -26,6 +34,23 @@ function collectBaseContext(): Record<string, unknown> {
     userAgent: window.navigator.userAgent,
     standalone,
   };
+}
+
+/**
+ * API の message の条件 (1〜CLIENT_LOG_MAX_MESSAGE_LENGTH 文字) に収める。
+ *
+ * 条件に合わない報告は 400 で断られ、画面側は送信の失敗を捨てるので、報告ごと消える。
+ * 例外の文の全体は、例外の値を持つ報告なら context の errorMessage に残る。
+ */
+function fitMessage(message: string): string {
+  if (message.length === 0) return CLIENT_LOG_EMPTY_MESSAGE;
+  if (message.length <= CLIENT_LOG_MAX_MESSAGE_LENGTH) return message;
+
+  let end = CLIENT_LOG_MAX_MESSAGE_LENGTH - TRUNCATION_MARK.length;
+  // サロゲートペアの片割れを残さない
+  const last = message.charCodeAt(end - 1);
+  if (last >= 0xd800 && last <= 0xdbff) end -= 1;
+  return message.slice(0, end) + TRUNCATION_MARK;
 }
 
 /** 例外の値を持つ報告で渡すオプション */
@@ -54,7 +79,7 @@ export function reportClientError(
   const payload = {
     severity,
     title,
-    message,
+    message: fitMessage(message),
     context: {
       ...collectBaseContext(),
       ...context,
