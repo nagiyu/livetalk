@@ -19,6 +19,8 @@ export const SCROLL_END_THRESHOLD = 24;
  * scroll イベントを起こさずに末尾との距離を広げるため、変化の後で距離を測ると「離れた」と誤判定する。
  *
  * @returns ref はスクロール領域に付ける。stickToEnd は自分の送信時に呼び、読み返し中でも末尾へ移して追従を再開する。
+ * scrollToStart は先頭へ移して追従を止める。利用者が末尾まで戻れば scroll ハンドラで追従が再開し、
+ * 送信時の stickToEnd でも再開する。
  */
 export function useAutoScrollToEnd<T extends HTMLElement>() {
   const ref = useRef<T>(null);
@@ -29,6 +31,14 @@ export function useAutoScrollToEnd<T extends HTMLElement>() {
     const element = ref.current;
     if (element) {
       element.scrollTop = element.scrollHeight;
+    }
+  }, []);
+
+  const scrollToStart = useCallback(() => {
+    stuckToEndRef.current = false;
+    const element = ref.current;
+    if (element) {
+      element.scrollTop = 0;
     }
   }, []);
 
@@ -64,5 +74,5 @@ export function useAutoScrollToEnd<T extends HTMLElement>() {
     };
   }, []);
 
-  return { ref, stickToEnd };
+  return { ref, stickToEnd, scrollToStart };
 }
