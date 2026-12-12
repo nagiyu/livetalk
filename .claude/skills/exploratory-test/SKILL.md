@@ -26,6 +26,8 @@ description: リブトークの探索的テストの、サービスに固有の�
 
 事前のビルド: `npm run build --workspace=@nagiyu/livetalk-core`
 
+Node は 26 が要る (`.nvmrc`)。コンテナの既定の node は 22 で、`npm ci` が `notsup` で止まる。`export NVM_DIR=$HOME/.nvm; mkdir -p $NVM_DIR; . /opt/nvm/nvm.sh; nvm install 26` で入れ、各コマンドの前で `export PATH=$HOME/.nvm/versions/node/v26.15.0/bin:$PATH` とする (版は入ったものに合わせる)。探索担当にも、この `PATH` を渡す。
+
 偽のサーバーは要らない。DB はインメモリに差し替える。
 
 - 起動時の環境変数に `TZ=Asia/Tokyo` を足し、本番の ECS とそろえる。生活サイクルなどの時刻の判定は、コードが日本時間を明示して求めるので、`TZ` には頼らない。
@@ -43,12 +45,14 @@ description: リブトークの探索的テストの、サービスに固有の�
 - 同じ `web/` では、`next dev` は 1 つしか起動できない (Next.js が `.next/dev/lock` を取る)。探索担当を複数体で回すときは、担当ごとに作業ディレクトリへ `core`・`web`・`batch` を複製し (`node_modules` は `cp -al` でハードリンクにする)、そこで起動する。
 - `next dev` は StrictMode なので、画面を開いたときの GET が 2 回ずつ飛ぶ。`/api/consent` などのモックを呼ばれた回数で分けると、2 回目で食い違う。送信の有無などの状態で分ける。
 - Playwright で `/_next/hmr` の WebSocket を塞ぐと、画面が hydrate せず、API が呼ばれない。HMR は塞がない。
-- Live2D の `/assets/cubism-core/live2dcubismcore.min.js` は 404 で、console.error に `Event` が出る。`**/assets/cubism-core/**` を空の JS で返すと消える。
+- Live2D の `/assets/cubism-core/live2dcubismcore.min.js` は 404 で、console.error に `Event` が出る。`**/assets/cubism-core/**` を空の JS で返しても、代わりに `[Live2DCanvas] ライブラリのロードに失敗しました Error: Could not find Cubism 4 runtime` が出る。ログを見るときは `Live2D` を含む行を除く。
 - キャラは `localStorage['livetalk:selectedCharacterId']` に JSON の文字列 (`'"ageha"'`) で入れると選べる。ホーム画面追加の案内は `localStorage['livetalk-install-snoozed-at']` に `Date.now()` を入れると出ない。
 - 第一声は `/api/push/first-word*` (キャラごと)、`/api/push/consumed`、`/api/push/pending` (配列) をモックして作る。
 - AudioContext は `addInitScript` でサブクラスに差し替えてインスタンスを集めると、`suspend()` などを操作できる。音声つきの応答は、自作の短い WAV を base64 にして `sentence` で返せば再生できる。
 - `OPENAI_API_KEY` にダミーを入れると、LLM を呼ばない経路 (存在しない記憶の削除など) を確かめられる。`ERROR_EVENTS_TABLE_NAME` にダミーを入れると、エラーの報告の保存の失敗がサーバーのログに出る。どちらもインメモリの DB では外へ出ない。
 - `/api/push/test` は、購読が 0 件なら外へ送らない。購読を作ると、Push のサービスへ実際に送ってしまうので、購読の登録とテスト通知を組み合わせない。
+- ヘッダーのメニューのリンクは素の `<a>` で、遷移のたびにページを読み直す。キャラなど localStorage の状態は `addInitScript` で入れておく。
+- 利用者の Profile は、`POST /api/consent` (`{"termsAgreed":true,"privacyAgreed":true,"ageVerified":true}`) で作れる。`/api/study-status` のお試しの期間などは、これで確かめられる。
 
 ### 勘所の足し方
 
