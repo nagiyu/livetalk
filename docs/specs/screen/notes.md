@@ -5,7 +5,7 @@ sources:
   - web/src/components/NoteCard.tsx
   - web/src/lib/notes/messages.ts
   - web/src/lib/notes/api-client.ts
-sources_hash: 4afc143f162cb1b8eaf968fe641d97edc01eb0a70ad4b9770fdcb1cec796bdbc
+sources_hash: c402c9636019ba649a6fba09789ade649db6451638fefa5b9b07c352a21d5c9b
 ---
 
 # ノート一覧画面
@@ -19,7 +19,7 @@ sources_hash: 4afc143f162cb1b8eaf968fe641d97edc01eb0a70ad4b9770fdcb1cec796bdbc
 ## 表示の条件
 
 - ログインしている利用者なら誰でも ([権限とロール](../term/permission.md))
-- 選んでいる[キャラクター](../term/character.md)のノートだけを出す。切り替えると読み直す
+- 選んでいる[キャラクター](../term/character.md)のノートだけを出す。選んでいたキャラクターを読み終えてから読み、切り替えると読み直す
 
 ## 表示するもの
 

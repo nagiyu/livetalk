@@ -23,6 +23,12 @@ interface CharacterContextValue {
   /** 現在選択中のキャラクター ID */
   characterId: string;
   /**
+   * localStorage に保存した選択キャラの復元を終えたか。
+   * false の間の characterId は、保存したキャラではなく既定のキャラなので、
+   * キャラごとの取得はこれが true になってから行う。
+   */
+  isCharacterRestored: boolean;
+  /**
    * キャラクター ID を更新する。
    * 未登録の id を渡した場合は状態を変更しない（無視する）。
    */
@@ -37,7 +43,7 @@ const CharacterContext = createContext<CharacterContextValue | null>(null);
  *
  * - 初期値は DEFAULT_CLIENT_CHARACTER_ID（SSR・初回クライアント描画を一致させ
  *   ハイドレーション不一致を避けるため、useState 初期化子では localStorage を読まない）。
- * - マウント後に useEffect で localStorage から保存値を復元する。
+ * - マウント後に useEffect で localStorage から保存値を復元し、isCharacterRestored を true にする。
  * - setCharacterId で有効な id を選択すると localStorage に保存する。
  *
  * localStorage アクセスは共通部品 `@nagiyu/browser` の getItem/setItem 経由で行う
@@ -45,6 +51,7 @@ const CharacterContext = createContext<CharacterContextValue | null>(null);
  */
 export function CharacterProvider({ children }: { children: React.ReactNode }) {
   const [characterId, setCharacterIdState] = useState<string>(DEFAULT_CLIENT_CHARACTER_ID);
+  const [isCharacterRestored, setIsCharacterRestored] = useState(false);
 
   // マウント後（クライアントのみ）に localStorage から保存値を復元する。
   // getItem は SSR/未対応環境・例外時に null を返すため、ここでの追加ガードは不要。
@@ -53,6 +60,8 @@ export function CharacterProvider({ children }: { children: React.ReactNode }) {
     if (stored !== null && hasCharacterProfile(stored)) {
       setCharacterIdState(stored);
     }
+    // 復元した値と同じ描画で true にし、既定のキャラのまま true になる瞬間を作らない
+    setIsCharacterRestored(true);
   }, []);
 
   const setCharacterId = (id: string) => {
@@ -69,7 +78,7 @@ export function CharacterProvider({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <CharacterContext.Provider value={{ characterId, setCharacterId }}>
+    <CharacterContext.Provider value={{ characterId, isCharacterRestored, setCharacterId }}>
       {children}
     </CharacterContext.Provider>
   );

@@ -58,7 +58,7 @@ export interface HomePageClientProps {
  * LiveTalkHeader（layout.tsx 経由）へ移設したため、本コンポーネントからは除去済み。
  */
 function HomePageInner({ authUrl }: HomePageClientProps) {
-  const { characterId } = useCharacter();
+  const { characterId, isCharacterRestored } = useCharacter();
 
   // phase は HomePageInner の state のまま残す。
   // useAudioQueue の onDrained が setPhase('idle') を呼ぶため、
@@ -79,7 +79,10 @@ function HomePageInner({ authUrl }: HomePageClientProps) {
   } = useAudioQueue({ onDrained: () => setPhase('idle') });
 
   // URL クエリパラメータ ?character=<id> をカレントキャラクターに反映する
-  useCharacterQuerySync();
+  const isQueryApplied = useCharacterQuerySync();
+  // 保存したキャラの復元と ?character= の反映を終え、選択中のキャラが定まったか。
+  // 定まる前に取得すると、既定のキャラの分を取ってしまう。
+  const isCharacterSettled = isCharacterRestored && isQueryApplied;
 
   // 同意状態管理 hook
   const { consentPhase, consentNotice, markConsented, requireConsent } = useConsent();
@@ -96,13 +99,16 @@ function HomePageInner({ authUrl }: HomePageClientProps) {
   } = useOnboarding(consentPhase);
 
   // カレントキャラの第一声（未消化通知）管理 hook
-  const { firstWordText, prefillText, clearFirstWordText } = useFirstWord(characterId);
+  const { firstWordText, prefillText, clearFirstWordText } = useFirstWord(
+    characterId,
+    isCharacterSettled
+  );
 
   // 他キャラクターの未消化通知管理 hook
   const { pendingNotifications } = usePendingNotifications();
 
   // ライフサイクル状態管理 hook
-  const { lifecycleState, setLifecycleState } = useLifecycle(characterId);
+  const { lifecycleState, setLifecycleState } = useLifecycle(characterId, isCharacterSettled);
 
   // チャット送信フロー hook（handleSubmit + NDJSON parse + ストリームイベント分岐 + handlePlaybackError）
   const {

@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import NotesPage from '@/app/notes/page';
 import { fetchNotes } from '@/lib/notes/api-client';
 import { useCharacter } from '@/lib/characters/CharacterContext';
@@ -15,6 +15,7 @@ jest.mock('@/lib/notes/api-client', () => ({
 jest.mock('@/lib/characters/CharacterContext', () => ({
   useCharacter: jest.fn(() => ({
     characterId: 'hiyori',
+    isCharacterRestored: true,
     setCharacterId: jest.fn(),
   })),
 }));
@@ -48,7 +49,11 @@ const mockNoteList = jest.mocked(NoteList);
 beforeEach(() => {
   jest.clearAllMocks();
   mockFetchNotes.mockResolvedValue([]);
-  mockUseCharacter.mockReturnValue({ characterId: 'hiyori', setCharacterId: jest.fn() });
+  mockUseCharacter.mockReturnValue({
+    characterId: 'hiyori',
+    isCharacterRestored: true,
+    setCharacterId: jest.fn(),
+  });
   // デフォルトのモック実装（loaded/loading 表示）に戻す
   mockNoteList.mockImplementation(({ loading }) => (
     <div data-testid="note-list">{loading ? 'loading' : 'loaded'}</div>
@@ -57,7 +62,11 @@ beforeEach(() => {
 
 describe('NotesPage（characterId 連携）', () => {
   it('マウント時に useCharacter の characterId を fetchNotes に渡す', async () => {
-    mockUseCharacter.mockReturnValue({ characterId: 'hiyori', setCharacterId: jest.fn() });
+    mockUseCharacter.mockReturnValue({
+      characterId: 'hiyori',
+      isCharacterRestored: true,
+      setCharacterId: jest.fn(),
+    });
     render(<NotesPage />);
 
     await waitFor(() => {
@@ -65,8 +74,23 @@ describe('NotesPage（characterId 連携）', () => {
     });
   });
 
+  it('保存したキャラの復元を終えるまでは取得しない', async () => {
+    mockUseCharacter.mockReturnValue({
+      characterId: 'hiyori',
+      isCharacterRestored: false,
+      setCharacterId: jest.fn(),
+    });
+    render(<NotesPage />);
+    await act(async () => {});
+    expect(mockFetchNotes).not.toHaveBeenCalled();
+  });
+
   it('useCharacter が ageha を返す場合、fetchNotes に ageha を渡す', async () => {
-    mockUseCharacter.mockReturnValue({ characterId: 'ageha', setCharacterId: jest.fn() });
+    mockUseCharacter.mockReturnValue({
+      characterId: 'ageha',
+      isCharacterRestored: true,
+      setCharacterId: jest.fn(),
+    });
     render(<NotesPage />);
 
     await waitFor(() => {
@@ -123,11 +147,19 @@ describe('NotesPage レースコンディション対策', () => {
       .mockResolvedValueOnce([{ id: 'note-ageha-1', subject: 'アゲハのノート', sharedAt: 1 }]);
 
     // まず hiyori として描画（1回目の fetch が始まる）
-    mockUseCharacter.mockReturnValue({ characterId: 'hiyori', setCharacterId: jest.fn() });
+    mockUseCharacter.mockReturnValue({
+      characterId: 'hiyori',
+      isCharacterRestored: true,
+      setCharacterId: jest.fn(),
+    });
     const { rerender } = render(<NotesPage />);
 
     // ageha に切り替えて再描画（2回目の fetch が始まる）
-    mockUseCharacter.mockReturnValue({ characterId: 'ageha', setCharacterId: jest.fn() });
+    mockUseCharacter.mockReturnValue({
+      characterId: 'ageha',
+      isCharacterRestored: true,
+      setCharacterId: jest.fn(),
+    });
     rerender(<NotesPage />);
 
     // 2回目（ageha）が先に解決するのを待つ

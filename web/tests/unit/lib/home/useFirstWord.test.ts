@@ -264,4 +264,53 @@ describe('useFirstWord', () => {
       expect(result.current.firstWordText).toBeNull();
     });
   });
+
+  describe('取得の条件と古い応答', () => {
+    it('enabled が false の間は取得せず、true になったら取得する', async () => {
+      global.fetch = jest.fn().mockResolvedValue({ ok: false });
+      const { rerender } = renderHook(({ enabled }) => useFirstWord('ageha', enabled), {
+        initialProps: { enabled: false },
+      });
+      await act(async () => {});
+      expect(global.fetch).not.toHaveBeenCalled();
+
+      rerender({ enabled: true });
+      await waitFor(() => {
+        const calls = (global.fetch as jest.Mock).mock.calls.map(([url]: [string]) => url);
+        expect(calls).toContain('/api/push/first-word?characterId=ageha');
+      });
+    });
+
+    it('取得の途中でキャラが変わったら、古い応答を表示も既読にもしない', async () => {
+      let resolveHiyori: (value: unknown) => void = () => {};
+      global.fetch = jest.fn().mockImplementation((url: string) => {
+        if (url === '/api/push/first-word?characterId=hiyori') {
+          return new Promise((resolve) => {
+            resolveHiyori = resolve;
+          });
+        }
+        if (url === '/api/push/first-word?characterId=ageha') {
+          return Promise.resolve({ ok: false });
+        }
+        return Promise.resolve({ ok: true });
+      });
+
+      const { result, rerender } = renderHook(({ id }) => useFirstWord(id), {
+        initialProps: { id: 'hiyori' },
+      });
+      rerender({ id: 'ageha' });
+
+      await act(async () => {
+        resolveHiyori({
+          ok: true,
+          json: () =>
+            Promise.resolve({ notifId: 'n-hiyori', body: 'ひよりの第一声', characterId: 'hiyori' }),
+        });
+      });
+
+      expect(result.current.firstWordText).toBeNull();
+      const calls = (global.fetch as jest.Mock).mock.calls.map(([url]: [string]) => url);
+      expect(calls).not.toContain('/api/push/consumed');
+    });
+  });
 });

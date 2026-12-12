@@ -17,6 +17,7 @@ jest.mock('@/lib/memory/api-client', () => ({
 jest.mock('@/lib/characters/CharacterContext', () => ({
   useCharacter: jest.fn(() => ({
     characterId: 'hiyori',
+    isCharacterRestored: true,
     setCharacterId: jest.fn(),
   })),
 }));
@@ -50,7 +51,11 @@ beforeEach(() => {
   jest.clearAllMocks();
   mockFetchSelfFacts.mockResolvedValue([]);
   mockDeleteSelfFact.mockResolvedValue(undefined);
-  mockUseCharacter.mockReturnValue({ characterId: 'hiyori', setCharacterId: jest.fn() });
+  mockUseCharacter.mockReturnValue({
+    characterId: 'hiyori',
+    isCharacterRestored: true,
+    setCharacterId: jest.fn(),
+  });
   // デフォルトのモック実装（loaded/loading 表示）に戻す
   mockMemoryList.mockImplementation(({ loading }) => (
     <div data-testid="memory-list">{loading ? 'loading' : 'loaded'}</div>
@@ -59,7 +64,11 @@ beforeEach(() => {
 
 describe('MemoryPage（characterId 連携）', () => {
   it('マウント時に useCharacter の characterId を fetchSelfFacts に渡す', async () => {
-    mockUseCharacter.mockReturnValue({ characterId: 'hiyori', setCharacterId: jest.fn() });
+    mockUseCharacter.mockReturnValue({
+      characterId: 'hiyori',
+      isCharacterRestored: true,
+      setCharacterId: jest.fn(),
+    });
     render(<MemoryPage />);
 
     await waitFor(() => {
@@ -67,8 +76,23 @@ describe('MemoryPage（characterId 連携）', () => {
     });
   });
 
+  it('保存したキャラの復元を終えるまでは取得しない', async () => {
+    mockUseCharacter.mockReturnValue({
+      characterId: 'hiyori',
+      isCharacterRestored: false,
+      setCharacterId: jest.fn(),
+    });
+    render(<MemoryPage />);
+    await act(async () => {});
+    expect(mockFetchSelfFacts).not.toHaveBeenCalled();
+  });
+
   it('useCharacter が ageha を返す場合、fetchSelfFacts に ageha を渡す', async () => {
-    mockUseCharacter.mockReturnValue({ characterId: 'ageha', setCharacterId: jest.fn() });
+    mockUseCharacter.mockReturnValue({
+      characterId: 'ageha',
+      isCharacterRestored: true,
+      setCharacterId: jest.fn(),
+    });
     render(<MemoryPage />);
 
     await waitFor(() => {
@@ -234,11 +258,19 @@ describe('MemoryPage レースコンディション対策', () => {
     ]);
 
     // まず hiyori として描画（1回目の fetch が始まる）
-    mockUseCharacter.mockReturnValue({ characterId: 'hiyori', setCharacterId: jest.fn() });
+    mockUseCharacter.mockReturnValue({
+      characterId: 'hiyori',
+      isCharacterRestored: true,
+      setCharacterId: jest.fn(),
+    });
     const { rerender } = render(<MemoryPage />);
 
     // ageha に切り替えて再描画（2回目の fetch が始まる）
-    mockUseCharacter.mockReturnValue({ characterId: 'ageha', setCharacterId: jest.fn() });
+    mockUseCharacter.mockReturnValue({
+      characterId: 'ageha',
+      isCharacterRestored: true,
+      setCharacterId: jest.fn(),
+    });
     rerender(<MemoryPage />);
 
     // 2回目（ageha）が先に解決するのを待つ
