@@ -11,7 +11,11 @@ const SELF_FACT_ENTITY_TYPE = 'SelfFact';
 
 export interface ForgetSelfFactDeps {
   topicRepository: TopicRepository;
-  llmClient: ILLMClient;
+  /**
+   * 要約を作り直すときだけ呼ぶ。消す記憶が無いときや残 fact が 0 件のときは呼ばないので、
+   * LLM の設定 (API キー) が無い環境でも 404 などの LLM を使わない経路を通せる。
+   */
+  getLLMClient: () => ILLMClient;
   /** OptimisticLockError 時の最大試行回数（初回含む）。既定 3。 */
   maxRetries?: number;
 }
@@ -40,7 +44,7 @@ export interface ForgetSelfFactDeps {
  * LLM を呼ばず canonicalSummary を空文字にして putTopic する（コスト削減）。
  */
 export async function forgetSelfFact(key: SelfFactKey, deps: ForgetSelfFactDeps): Promise<void> {
-  const { topicRepository, llmClient, maxRetries = 3 } = deps;
+  const { topicRepository, getLLMClient, maxRetries = 3 } = deps;
 
   // 1. 決定的削除（まず消す）
   let selfFactDeleted = true;
@@ -77,7 +81,7 @@ export async function forgetSelfFact(key: SelfFactKey, deps: ForgetSelfFactDeps)
           selfFacts: bundle.selfFacts.map((f) => f.text),
           webFacts: selectRecentWebFacts(bundle.webFacts, WEB_FACT_TOPIC_LIMIT).map((f) => f.text),
         });
-        const result = await llmClient.chatStructured(prompt, RegenerateSummarySchema, {
+        const result = await getLLMClient().chatStructured(prompt, RegenerateSummarySchema, {
           purpose: 'summarize',
         });
         canonicalSummary = result.canonicalSummary;

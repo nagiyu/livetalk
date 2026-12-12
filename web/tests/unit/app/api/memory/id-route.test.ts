@@ -68,8 +68,19 @@ describe('DELETE /api/memory/:id', () => {
     expect(json).toEqual({ deleted: true });
     expect(mockForgetSelfFact).toHaveBeenCalledWith(
       { userId: 'u1', characterId: 'hiyori', topicId: 't1', factId: 'f1' },
-      expect.objectContaining({ topicRepository: expect.anything(), llmClient: expect.anything() })
+      expect.objectContaining({
+        topicRepository: expect.anything(),
+        getLLMClient: mockGetLLMClient,
+      })
     );
+  });
+
+  it('LLM のクライアントは forgetSelfFact に任せ、route では作らない', async () => {
+    mockGetSession.mockResolvedValue(session);
+    mockForgetSelfFact.mockRejectedValueOnce(new EntityNotFoundError('SelfFact', 'x'));
+    const res = await DELETE(new Request('http://localhost'), ctx(validId));
+    expect(res.status).toBe(404);
+    expect(mockGetLLMClient).not.toHaveBeenCalled();
   });
 
   it('不正な id は 400', async () => {
