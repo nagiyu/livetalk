@@ -5,10 +5,11 @@ sources:
   - web/src/lib/server/consent.ts
   - core/src/usecases/chat-usecase.ts
   - core/src/study/knowledge-gate.ts
+  - core/src/study/knowledge-gate-shadow.ts
   - core/src/constants.ts
   - core/src/repositories/chat-guard-counting.ts
   - core/src/lib/chat-guard-window.ts
-sources_hash: f8e977ba162cd567e097b7b064d0ffe02109bd5b560d049c0c878680e0fd31dd
+sources_hash: f8c7008980b80e2fafa0b3b02e1a68f33fa3c1f7faebf34577b13c93e2158488
 ---
 
 # チャット API
@@ -60,7 +61,7 @@ flowchart TD
 | ① | 履歴は、集約バッチが進めたカーソル (未集約の分) 以降。カーソルがなければ全件。ユーザー発言を保存する。就寝中かどうかを決め、通常の流れの先頭で `lifecycle` を返す |
 | ② | 当たったら、LLM も想起も使わず、固定文を文字と音声で返し、`safety` (相談先つき) を返す。検出の記録を残し、応答も保存する ([セーフティ](../term/safety.md)) |
 | ③ | 発言との類似度 0.4 以上の[話題](../term/topic.md)を上位 5 件。そのうち類似度 0.8 以上の関連する話題を最大 2 件足す。会話に使うのは話題ごとに新しい WEB fact 5 件まで。直接想起した話題のうち、期限切れの WEB fact を持つものは[鮮度確認の依頼](../term/freshness-check-request.md)を記録する |
-| ④ | 想起した話題に WEB fact があれば、この段階を飛ばす。なければ LLM で「調べるべき外部の話題か」を判定し、必要なら[勉強の依頼](../term/study-topic.md) (優先度 10、30 日で失効、同じ話題の待ちがあれば足さない) を登録して、定型文 (3 種からひとつ) を返す |
+| ④ | 想起した話題に WEB fact があれば、この段階を飛ばす。なければ LLM で「調べるべき外部の話題か」を判定し、必要なら[勉強の依頼](../term/study-topic.md) (優先度 10、30 日で失効、同じ話題の待ちがあれば足さない) を登録して、定型文 (3 種からひとつ) を返す。判定は Decisions API でも並走させ、両方の結果をログに出す。応答は Decisions を待たない ([OpenAI の使い方](../resource/openai.md)) |
 | ⑤ | 直近 7 日に贈った[ノート](../term/note.md)を最大 3 件、想起した話題とともにプロンプトへ入れる。文の区切りごとに音声合成を並行して始める |
 | ⑥ | Moderation で応答を検査する。止められたら、検出の記録を残し、`safety` (差し替え文つき) のあと、差し替え文の音声だけを返す。元の応答の音声は返さない |
 | ⑦ | 応答 (止めたときは差し替え文) を保存する。新しい活動日なら親密度を加算する |

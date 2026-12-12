@@ -4,7 +4,8 @@ import {
   type OpenAIClientOptions,
   type OpenAIEmbeddingClientOptions,
 } from './openai-client.js';
-import type { IEmbeddingClient, ILLMClient, PurposeModelMap } from './types.js';
+import { OpenAIDecisionClient } from './openai-decision-client.js';
+import type { IDecisionClient, IEmbeddingClient, ILLMClient, PurposeModelMap } from './types.js';
 
 export const FACTORY_ERROR_MESSAGES = {
   MISSING_API_KEY: 'OpenAI API キーが指定されていません',
@@ -23,6 +24,10 @@ export interface CreateLLMClientOptions {
 }
 
 export interface CreateEmbeddingClientOptions {
+  openai?: ProviderSecretConfig;
+}
+
+export interface CreateDecisionClientOptions {
   openai?: ProviderSecretConfig;
 }
 
@@ -50,7 +55,14 @@ export function createEmbeddingClient(
   return new OpenAIEmbeddingClient(clientOptions);
 }
 
-function resolveApiKey(options: CreateLLMClientOptions | CreateEmbeddingClientOptions): string {
+export function createDecisionClient(options: CreateDecisionClientOptions = {}): IDecisionClient {
+  const apiKey = resolveApiKey(options);
+  return new OpenAIDecisionClient({ apiKey });
+}
+
+function resolveApiKey(
+  options: CreateLLMClientOptions | CreateEmbeddingClientOptions | CreateDecisionClientOptions
+): string {
   if (options.openai?.apiKey) {
     return options.openai.apiKey;
   }
