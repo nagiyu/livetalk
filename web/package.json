@@ -18,7 +18,7 @@
     "test:e2e:report": "playwright show-report"
   },
   "dependencies": {
-    "@nagiyu/aws": "^0.3.0",
+    "@nagiyu/aws": "^0.4.0",
     "@nagiyu/browser": "^0.2.2",
     "@nagiyu/common": "^0.2.0",
     "@nagiyu/livetalk-core": "*",
