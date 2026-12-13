@@ -60,12 +60,7 @@ function audioQueueReducer(state: AudioQueueState, action: AudioQueueAction): Au
       };
     }
     case 'MARK_STREAM_DONE': {
-      // ストリーム完了マーク。再生中でなくキューも空なら drain 判定のトリガーになる。
-      // （onDrained の発火は useEffect で監視する）
-      if (state.current === null && state.queue.length === 0) {
-        // キューも current も空 → drain 可能な状態に遷移
-        return { ...state, streamDone: true };
-      }
+      // drain したかの判定は onDrained を呼ぶ effect が持つので、ここでは印を付けるだけにする。
       return { ...state, streamDone: true };
     }
     case 'RESET': {

@@ -1,7 +1,7 @@
 import { performance } from 'perf_hooks';
 import { logger } from '@nagiyu/common';
 import { calculateAffectionDelta, isNewActiveDay } from '../affection/calculator.js';
-import type { ILLMClient } from '../llm-client/types.js';
+import type { IDecisionClient, ILLMClient } from '../llm-client/types.js';
 import type { IVoiceClient, VoiceConfig } from '../voice/types.js';
 import type { CharacterStateRepository } from '../repositories/character-state.repository.interface.js';
 import type { LifecycleRepository } from '../repositories/lifecycle.repository.interface.js';
@@ -43,6 +43,7 @@ import {
   emitChatMetricsEMF,
 } from '../observability/metrics.js';
 import { classifyTopic } from '../study/knowledge-gate.js';
+import { runKnowledgeGateShadow, timed } from '../study/knowledge-gate-shadow.js';
 import { buildStudyDeferralMessage } from '../study/templates.js';
 import { requestFreshnessChecks } from '../study/freshness-check.js';
 import { defaultUlidFactory, type UlidFactory } from '../lib/ulid.js';
@@ -111,6 +112,11 @@ export interface ChatUseCaseParams {
    * 未指定・取得失敗時は sinceMs=0（全件取得）へフォールバックする。
    */
   consolidationCursorRepository?: ConsolidationCursorRepository;
+  /**
+   * Decisions API のクライアント。指定時は、知識ゲートの判定を Decisions でも並走させ、
+   * 両方の結果をログに出す。応答は今の方式 (classifyTopic) の判定で決まり、Decisions を待たない
+   */
+  decisionClient?: IDecisionClient;
 }
 
 type SynthesisResult = { index: number; text: string; audio: string | null; elapsedMs: number };
@@ -237,6 +243,7 @@ export async function* runChatUseCase(params: ChatUseCaseParams): AsyncGenerator
     ulidFactory = defaultUlidFactory,
     topicRetriever,
     consolidationCursorRepository,
+    decisionClient,
   } = params;
 
   const chatStart = performance.now();
@@ -284,7 +291,7 @@ export async function* runChatUseCase(params: ChatUseCaseParams): AsyncGenerator
   );
 
   // 2. ユーザーメッセージを保存
-  await messageRepository.create({
+  const userMessage = await messageRepository.create({
     userId,
     characterId,
     role: 'user',
@@ -392,7 +399,20 @@ export async function* runChatUseCase(params: ChatUseCaseParams): AsyncGenerator
 
   if (!hasKnownWebTopic) {
     try {
-      const classification = await classifyTopic(userText, character.displayName, llmClient);
+      const timedClassification = timed(() =>
+        classifyTopic(userText, character.displayName, llmClient)
+      );
+      if (decisionClient) {
+        // 並走: Decisions の判定はログに出すだけで、応答はこれを待たない
+        void runKnowledgeGateShadow({
+          classification: timedClassification,
+          userText,
+          characterName: character.displayName,
+          decisionClient,
+          context: { userId, characterId, messageId: userMessage.messageId },
+        });
+      }
+      const { value: classification } = await timedClassification;
 
       if (classification.needsStudy) {
         // STUDY_TOPIC 登録（fail-warn: 登録失敗でも応答は継続）
