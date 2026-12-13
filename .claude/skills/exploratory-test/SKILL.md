@@ -26,8 +26,6 @@ description: リブトークの探索的テストの、サービスに固有の�
 
 事前のビルド: `npm run build --workspace=@nagiyu/livetalk-core`
 
-Node は 26 が要る (`.nvmrc`)。コンテナの既定の node は 22 で、`npm ci` が `notsup` で止まる。`export NVM_DIR=$HOME/.nvm; mkdir -p $NVM_DIR; . /opt/nvm/nvm.sh; nvm install 26` で入れ、各コマンドの前で `export PATH=$HOME/.nvm/versions/node/v26.15.0/bin:$PATH` とする (版は入ったものに合わせる)。探索担当にも、この `PATH` を渡す。
-
 偽のサーバーは要らない。DB はインメモリに差し替える。
 
 - 起動時の環境変数に `TZ=Asia/Tokyo` を足し、本番の ECS とそろえる。生活サイクルなどの時刻の判定は、コードが日本時間を明示して求めるので、`TZ` には頼らない。
