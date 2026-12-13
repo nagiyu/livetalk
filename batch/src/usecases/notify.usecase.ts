@@ -486,10 +486,20 @@ async function evaluateCharacter(params: {
         .map((e) => e.topicId)
         .filter((id: string | undefined): id is string => id !== undefined)
     );
-    // 未使用の care 最上位を選ぶ。無ければ care 最上位（無条件）にフォールバック。
-    // Topic が皆無なら freshTopic は undefined のまま（Topic-less フォールバック）。
-    const freshTopic: TopicEntity | undefined =
-      topics.find((t) => !usedTopicIds.has(t.topicId)) ?? topics[0];
+    // 話題入りの文面は「調べた」と伝えるので、WEB fact を持つ Topic だけを話題にする。
+    // 未使用の care 上位から順に見て、無ければ使用済みも含めた care 上位から選ぶ。
+    // どれも WEB fact を持たなければ freshTopic は undefined のまま（Topic-less フォールバック）。
+    const fresh = await findTopicWithWebFacts({
+      orderedTopics: [
+        ...topics.filter((t) => !usedTopicIds.has(t.topicId)),
+        ...topics.filter((t) => usedTopicIds.has(t.topicId)),
+      ],
+      readCriticalCandidates,
+      topicRepo,
+      userId,
+      characterId,
+    });
+    const freshTopic: TopicEntity | undefined = fresh?.topic;
     const msg = buildNotificationMessage(
       {
         toneBucket: decision.toneBucket,
@@ -504,23 +514,15 @@ async function evaluateCharacter(params: {
     suggestedReply = buildSuggestedReply(freshTopic?.subject);
 
     // ネタに使う Topic の確認を依頼する。通知は確認を待たずに送る (平常通知は延期や中止の影響が小さい)。
-    // 重要通知の判定の候補だった Topic は、上で依頼済みなので読み直さない。
-    if (freshTopic && !readCriticalCandidates.some((c) => c.topic.topicId === freshTopic.topicId)) {
-      const webFacts = await readWebFactsForFreshness(
-        topicRepo,
+    // 重要通知の判定の候補だった Topic は、上で依頼済み。
+    if (fresh && !fresh.alreadyRequested) {
+      await requestFreshnessChecks({
+        repository: freshnessCheckRequestRepo,
         userId,
         characterId,
-        freshTopic.topicId
-      );
-      if (webFacts) {
-        await requestFreshnessChecks({
-          repository: freshnessCheckRequestRepo,
-          userId,
-          characterId,
-          topics: [{ topicId: freshTopic.topicId, webFacts }],
-          nowMs: now.getTime(),
-        });
-      }
+        topics: [{ topicId: fresh.topic.topicId, webFacts: fresh.webFacts }],
+        nowMs: now.getTime(),
+      });
     }
   }
 
@@ -537,8 +539,35 @@ async function evaluateCharacter(params: {
 }
 
 /**
- * 鮮度の判定に使う Topic の WEB fact を読む。
- * 読み取りに失敗したら null を返す (通知を止めず、依頼は次に使われたときに回す)。
+ * 並び順に Topic を見て、WEB fact を 1 件以上持つ最初の Topic を返す。無ければ null。
+ *
+ * 重要通知の判定の候補として読み済みの Topic は読み直さず、その結果を使う
+ * (その Topic の鮮度確認は依頼済みなので alreadyRequested を立てる)。
+ * 読み取りに失敗した Topic は、WEB fact を持たないものとして次へ進む。
+ */
+async function findTopicWithWebFacts(params: {
+  orderedTopics: TopicEntity[];
+  readCriticalCandidates: { topic: TopicEntity; webFacts: WebFactEntity[] }[];
+  topicRepo: TopicRepository;
+  userId: string;
+  characterId: string;
+}): Promise<{ topic: TopicEntity; webFacts: WebFactEntity[]; alreadyRequested: boolean } | null> {
+  const { orderedTopics, readCriticalCandidates, topicRepo, userId, characterId } = params;
+  for (const topic of orderedTopics) {
+    const read = readCriticalCandidates.find((c) => c.topic.topicId === topic.topicId);
+    const webFacts =
+      read?.webFacts ??
+      (await readWebFactsForFreshness(topicRepo, userId, characterId, topic.topicId));
+    if (webFacts && webFacts.length > 0) {
+      return { topic, webFacts, alreadyRequested: read !== undefined };
+    }
+  }
+  return null;
+}
+
+/**
+ * 話題の選択と鮮度の判定に使う Topic の WEB fact を読む。
+ * 読み取りに失敗したら null を返す (通知を止めず、その Topic は話題にしない)。
  */
 async function readWebFactsForFreshness(
   topicRepo: TopicRepository,
