@@ -6,7 +6,7 @@ sources:
   - web/src/lib/memory/memory-id.ts
   - web/src/lib/memory/serializer.ts
   - core/src/usecases/forget-self-fact.usecase.ts
-sources_hash: 02bdfdd0b710fafba5f8e40e04f02891b6f8126c9ac2bb7243964d8c32eceb4e
+sources_hash: 59aa6a8a35c4e22da0b295a9e2020af5613d0f9b3c0041c75c88813bcb573f20
 ---
 
 # 記憶 API

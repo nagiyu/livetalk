@@ -85,3 +85,22 @@ export type PurposeModelMap = Record<ChatPurpose, string>;
 export interface IEmbeddingClient {
   embed(text: string): Promise<number[]>;
 }
+
+/**
+ * predicate (真偽の問い) の判定の結果。
+ */
+export interface PredicateDecision {
+  /** 問いの文が真である確率 (0〜1)。推定値であり、しきい値は実データで合わせる */
+  probability: number;
+  /** 実際に使われたモデル */
+  model: string;
+}
+
+/**
+ * 文章を作らず、型付きの判定だけを返すクライアント (OpenAI の Decisions API)。
+ *
+ * 判定を拒否された場合は Error を throw する。
+ */
+export interface IDecisionClient {
+  decidePredicate(input: string, instructions: string): Promise<PredicateDecision>;
+}
