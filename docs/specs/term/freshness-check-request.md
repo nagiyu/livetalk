@@ -3,7 +3,7 @@ sources:
   - core/src/entities/freshness-check-request.entity.ts
   - core/src/study/freshness-check.ts
   - core/src/constants.ts
-sources_hash: ae7d26aba48b6478eeccc0d8a37d5ad576b66c01d306b9428cf300bdafd712de
+sources_hash: 1c26e4e677741b5cf495b94e9c7a31513105815ee3e99a3b30f5cc2a12dc918a
 ---
 
 # 鮮度確認の依頼
