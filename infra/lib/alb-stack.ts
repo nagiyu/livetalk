@@ -5,6 +5,12 @@ import * as ssm from 'aws-cdk-lib/aws-ssm';
 import { Construct } from 'constructs';
 import { Environment, SSM_PARAMETERS, importSharedVpc } from '@nagiyu/infra-common';
 
+/**
+ * AWS が管理する CloudFront のオリジン向けのプレフィックスリスト (`com.amazonaws.global.cloudfront.origin-facing`) の、us-east-1 での ID。
+ * ID はリージョンごとに決まっている。CDK の lookup は合成のときに AWS へ問い合わせる権限が要るため、値を直に持つ
+ */
+const CLOUDFRONT_ORIGIN_FACING_PREFIX_LIST_ID = 'pl-3b927c52';
+
 export interface LiveTalkAlbStackProps extends cdk.StackProps {
   environment: Environment;
 }
@@ -13,8 +19,8 @@ export interface LiveTalkAlbStackProps extends cdk.StackProps {
  * LiveTalk 専用 ALB スタック
  *
  * - 命名規則: `nagiyu-livetalk-alb-{env}`
- * - HTTP リスナー（port 80）→ Target Group へフォワード
- *   HTTPS は Phase 1d 以降で CloudFront 側で終端する方針（既存 Portal と同パターン）
+ * - HTTP リスナー（port 80）→ Target Group へフォワード。HTTPS は CloudFront で終端する
+ * - 入りは CloudFront のオリジン向けの IP からの 80 だけを許す
  * - アイドルタイムアウト 120 秒（将来の LLM ストリーミング向け）
  * - Health Check: `/api/health`
  * - Component: livetalk タグを付与
@@ -41,18 +47,13 @@ export class LiveTalkAlbStack extends cdk.Stack {
       allowAllOutbound: true,
     });
 
+    // 入りを CloudFront のオリジン向けの IP に絞り、CloudFront を迂回した直接のアクセスを ALB の手前で落とす。
+    // CloudFront → ALB は HTTP だけなので、開けるのは 80 だけにする。
+    // このプレフィックスリストはセキュリティグループのルールの数え方で 55 件に数えられ、既定の上限 (入り 60 件) の中で 1 本しか置けない
     this.albSecurityGroup.addIngressRule(
-      ec2.Peer.anyIpv4(),
+      ec2.Peer.prefixList(CLOUDFRONT_ORIGIN_FACING_PREFIX_LIST_ID),
       ec2.Port.tcp(80),
-      'Allow HTTP from anywhere'
-    );
-
-    // Phase 1d で CloudFront → ALB を HTTPS 化する想定で 443 も開けておく。
-    // 現時点では HTTPS リスナーは未設定（CloudFront の REDIRECT_TO_HTTPS で終端する想定）。
-    this.albSecurityGroup.addIngressRule(
-      ec2.Peer.anyIpv4(),
-      ec2.Port.tcp(443),
-      'Allow HTTPS from anywhere (reserved for Phase 1d CloudFront integration)'
+      'Allow HTTP from CloudFront origin-facing servers only'
     );
 
     this.loadBalancer = new elbv2.ApplicationLoadBalancer(this, 'LiveTalkAlb', {
@@ -86,6 +87,8 @@ export class LiveTalkAlbStack extends cdk.Stack {
     this.listener = this.loadBalancer.addListener('HttpListener', {
       port: 80,
       protocol: elbv2.ApplicationProtocol.HTTP,
+      // 既定の open: true は、セキュリティグループに任意の IP からの入りを足し、上の絞り込みを無効にする
+      open: false,
       defaultAction: elbv2.ListenerAction.forward([this.targetGroup]),
     });
 
