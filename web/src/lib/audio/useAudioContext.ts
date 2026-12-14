@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 /**
  * useAudioContext の戻り値型。
@@ -38,6 +38,7 @@ export interface UseAudioContextResult {
  * - audioContext: 子コンポーネント（CharacterCanvas）に prop で渡す state
  * - ensureUnlocked: handleSubmit 等の user gesture 同期スタックで呼ぶ
  * - getContext: callback 内で ref の最新値を同期参照する
+ * - 作成後に AudioContext が止まったら、ユーザーの操作と画面の再表示で再開する
  */
 export function useAudioContext(): UseAudioContextResult {
   // 子コンポーネント（CharacterCanvas）に prop で渡すため state で持つ
@@ -62,6 +63,40 @@ export function useAudioContext(): UseAudioContextResult {
       await audioCtxRef.current.resume();
     }
   }, []);
+
+  // iOS のバックグラウンド化や着信などで AudioContext が止まると、再生中のバッファの
+  // onended が来ず、音声キューが「話している」のまま進まなくなる。送信中は入力が
+  // 無効なので ensureUnlocked の経路では再開できないため、送信によらない経路で再開する。
+  // resume はユーザーの操作の中で呼ぶ必要がある (iOS Safari) ので、操作のイベントで呼ぶ。
+  // 画面の再表示では操作が無いため再開できないことがあるが、そのときは次の操作で再開する。
+  // 子の要素が伝播を止めても拾えるように、キャプチャで受ける。
+  useEffect(() => {
+    if (!audioContext) return;
+
+    const resumeIfStopped = () => {
+      // 'interrupted' は iOS Safari が着信などで止めたときの状態 (標準の型には無い)
+      const state = audioContext.state as AudioContextState | 'interrupted';
+      if (state !== 'suspended' && state !== 'interrupted') return;
+      audioContext.resume().catch(() => {
+        // ユーザーの操作の外などで再開できなかった。次の操作で再び試す。
+      });
+    };
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') resumeIfStopped();
+    };
+
+    const gestureEvents = ['click', 'touchend', 'keydown'] as const;
+    for (const type of gestureEvents) {
+      document.addEventListener(type, resumeIfStopped, true);
+    }
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => {
+      for (const type of gestureEvents) {
+        document.removeEventListener(type, resumeIfStopped, true);
+      }
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
+  }, [audioContext]);
 
   const getContext = useCallback((): AudioContext | null => {
     return audioCtxRef.current;

@@ -4,7 +4,7 @@ sources:
   - infra/lib/cloudfront-stack.ts
   - infra/lib/github-actions-stack.ts
   - .github/workflows/deploy.yml
-sources_hash: 28c738e9da0cc09d277100f8c428ab56e294487347724791ab37c0ccf48e073a
+sources_hash: 7a7e04522243b76ea9e622d0820a878f4f5296933891e03f9fc18a58ec9a5673
 ---
 
 # LiveTalk のデプロイ先
@@ -104,7 +104,7 @@ flowchart TD
     B --> D[build-batch<br/>バッチのイメージを push]
     C --> E[infrastructure-app<br/>DynamoDB / Alb / Service / Alarms]
     E --> F[ECS の再デプロイと安定待ち]
-    F --> G[ALB の DNS でヘルスチェック]
+    F --> G[今の CloudFront を通してヘルスチェック]
     G --> H[infrastructure-cloudfront<br/>CloudFront]
     D --> I[infrastructure-batch<br/>Batch]
     H --> J[summary]
@@ -119,9 +119,9 @@ flowchart TD
 | `infrastructure-ecr` | ロール・ECR 2 つ・Secrets のスタックをデプロイする。ロールに足した権限が、同じ実行の後続のジョブから効くよう、ロールのスタックを先に置く |
 | `build` | ECR のスタックの出力からリポジトリを取り出し、Web のイメージをビルドして push する |
 | `build-batch` | 同じく、バッチのイメージをビルドして push する (`build` と並行) |
-| `infrastructure-app` | DynamoDB・ALB・Service・Alarms をデプロイし、ECS のサービスを強制的に再デプロイして安定するまで待つ。そのあと、ALB の DNS 名の `/api/health` が 200 を返すまで確かめる |
+| `infrastructure-app` | DynamoDB・ALB・Service・Alarms をデプロイし、ECS のサービスを強制的に再デプロイして安定するまで待つ。そのあと、カスタムドメインの `/api/health` が 200 を返すまで確かめる。ALB は CloudFront からの入りしか受けないので、CloudFront を更新する前の、今の CloudFront を通す。CloudFront のオリジンは ALB の DNS 名で、ALB を作り直さない限り変わらない |
 | `infrastructure-batch` | シークレットを取り出し、Batch をデプロイする (`build-batch` の後) |
-| `infrastructure-cloudfront` | `infrastructure-app` の後に CloudFront をデプロイする。CloudFront 経由のヘルスチェックはしない |
+| `infrastructure-cloudfront` | `infrastructure-app` の後に CloudFront をデプロイする。デプロイの後のヘルスチェックはしない |
 | `summary` | 結果を要約に出す。デプロイの途中で落ちても出す |
 | `record-current` | dev だけ。Web とバッチのデプロイが通ったら、載せたブランチとコミットを `livetalk/current` に書く |
 

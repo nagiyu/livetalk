@@ -1,12 +1,13 @@
 import { renderHook } from '@testing-library/react';
 import { useCharacterQuerySync } from '@/lib/home/useCharacterQuerySync';
 
-// useSearchParams をモック化
-const mockSearchParamsGet = jest.fn().mockReturnValue(null);
+// useSearchParams・useRouter・usePathname をモック化
+let mockSearchParams = new URLSearchParams();
+const mockReplace = jest.fn();
 jest.mock('next/navigation', () => ({
-  useSearchParams: jest.fn(() => ({
-    get: mockSearchParamsGet,
-  })),
+  useSearchParams: jest.fn(() => mockSearchParams),
+  useRouter: jest.fn(() => ({ replace: mockReplace })),
+  usePathname: jest.fn(() => '/'),
 }));
 
 // CharacterContext の useCharacter をモック化
@@ -25,53 +26,61 @@ jest.mock('@/lib/characters/client-profiles', () => ({
 
 afterEach(() => {
   jest.clearAllMocks();
-  mockSearchParamsGet.mockReturnValue(null);
+  mockSearchParams = new URLSearchParams();
 });
 
 describe('useCharacterQuerySync', () => {
   describe('?character クエリがない場合', () => {
-    it('character クエリがないとき setCharacterId は呼ばれない', () => {
-      mockSearchParamsGet.mockReturnValue(null);
+    it('character クエリがないとき setCharacterId も URL の書き換えも行わない', () => {
       renderHook(() => useCharacterQuerySync());
       expect(mockSetCharacterId).not.toHaveBeenCalled();
+      expect(mockReplace).not.toHaveBeenCalled();
+    });
+
+    it('ほかのクエリだけのときも URL を書き換えない', () => {
+      mockSearchParams = new URLSearchParams('from=push');
+      renderHook(() => useCharacterQuerySync());
+      expect(mockReplace).not.toHaveBeenCalled();
     });
   });
 
   describe('有効な ?character クエリがある場合', () => {
     it('?character=ageha のとき setCharacterId(ageha) が呼ばれる', () => {
-      mockSearchParamsGet.mockImplementation((key: string) => {
-        if (key === 'character') return 'ageha';
-        return null;
-      });
+      mockSearchParams = new URLSearchParams('character=ageha');
       renderHook(() => useCharacterQuerySync());
       expect(mockSetCharacterId).toHaveBeenCalledWith('ageha');
     });
 
     it('?character=hiyori のとき setCharacterId(hiyori) が呼ばれる', () => {
-      mockSearchParamsGet.mockImplementation((key: string) => {
-        if (key === 'character') return 'hiyori';
-        return null;
-      });
+      mockSearchParams = new URLSearchParams('character=hiyori');
       renderHook(() => useCharacterQuerySync());
       expect(mockSetCharacterId).toHaveBeenCalledWith('hiyori');
+    });
+
+    it('反映したら ?character= を URL から取り除く (リロードで URL のキャラに戻らない)', () => {
+      mockSearchParams = new URLSearchParams('character=ageha');
+      renderHook(() => useCharacterQuerySync());
+      expect(mockReplace).toHaveBeenCalledWith('/', { scroll: false });
+    });
+
+    it('?character= だけを取り除き、from=push は残す', () => {
+      mockSearchParams = new URLSearchParams('character=ageha&from=push');
+      renderHook(() => useCharacterQuerySync());
+      expect(mockSetCharacterId).toHaveBeenCalledWith('ageha');
+      expect(mockReplace).toHaveBeenCalledWith('/?from=push', { scroll: false });
     });
   });
 
   describe('無効な ?character クエリがある場合', () => {
-    it('登録されていないキャラクター ID のとき setCharacterId は呼ばれない', () => {
-      mockSearchParamsGet.mockImplementation((key: string) => {
-        if (key === 'character') return 'unknown-character-xyz';
-        return null;
-      });
+    it('登録されていないキャラクター ID のとき setCharacterId は呼ばれず、URL からは取り除く', () => {
+      mockSearchParams = new URLSearchParams('character=unknown-character-xyz');
       renderHook(() => useCharacterQuerySync());
       expect(mockSetCharacterId).not.toHaveBeenCalled();
+      expect(mockReplace).toHaveBeenCalledWith('/', { scroll: false });
     });
 
     it('空文字のとき setCharacterId は呼ばれない', () => {
-      mockSearchParamsGet.mockImplementation((key: string) => {
-        if (key === 'character') return '';
-        return null;
-      });
+      mockSearchParams = new URLSearchParams('character=');
       renderHook(() => useCharacterQuerySync());
       expect(mockSetCharacterId).not.toHaveBeenCalled();
     });
@@ -79,7 +88,6 @@ describe('useCharacterQuerySync', () => {
 
   describe('戻り値', () => {
     it('戻り値は void（undefined）', () => {
-      mockSearchParamsGet.mockReturnValue(null);
       const { result } = renderHook(() => useCharacterQuerySync());
       expect(result.current).toBeUndefined();
     });
