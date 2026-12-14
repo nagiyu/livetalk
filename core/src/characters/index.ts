@@ -1,6 +1,7 @@
 export type { CharacterDefinition, PersonalityDefinition } from './types.js';
 export { hiyori } from './hiyori.js';
 export { ageha } from './ageha.js';
+export { agehaLive } from './ageha-live.js';
 export {
   buildSystemPrompt,
   buildChatMessages,
@@ -10,13 +11,14 @@ export {
 
 import { hiyori } from './hiyori.js';
 import { ageha } from './ageha.js';
+import { agehaLive } from './ageha-live.js';
 import type { CharacterDefinition } from './types.js';
 
 /**
  * 全キャラクター定義の配列。
  * 新しいキャラを追加する際はここに追記する。
  */
-export const CHARACTER_DEFINITIONS: CharacterDefinition[] = [hiyori, ageha];
+export const CHARACTER_DEFINITIONS: CharacterDefinition[] = [hiyori, ageha, agehaLive];
 
 /**
  * 登録済み全キャラクターの ID 一覧を返す。

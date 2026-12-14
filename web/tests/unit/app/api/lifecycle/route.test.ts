@@ -161,6 +161,28 @@ describe('GET /api/lifecycle', () => {
     expect(mockGet).toHaveBeenCalledWith(expect.objectContaining({ characterId: 'hiyori' }));
   });
 
+  it('管理者でない利用者が管理者だけのキャラを指定すると既定のキャラに読み替える', async () => {
+    mockGetSession.mockResolvedValue(validSession);
+    const mockGet = jest.fn(async () => makeEntity('01:30', '09:30'));
+    mockGetLifecycleRepo.mockReturnValue({ get: mockGet } as unknown as LifecycleRepository);
+
+    const res = await GET(buildGetRequest('ageha-live'));
+    expect(res.status).toBe(200);
+    expect(mockGet).toHaveBeenCalledWith(expect.objectContaining({ characterId: 'hiyori' }));
+  });
+
+  it('管理者は管理者だけのキャラの状態を取得できる', async () => {
+    mockGetSession.mockResolvedValue({
+      ...validSession,
+      user: { ...validSession.user, roles: ['livetalk-admin'] },
+    });
+    const mockGet = jest.fn(async () => makeEntity('01:30', '09:30'));
+    mockGetLifecycleRepo.mockReturnValue({ get: mockGet } as unknown as LifecycleRepository);
+
+    await GET(buildGetRequest('ageha-live'));
+    expect(mockGet).toHaveBeenCalledWith(expect.objectContaining({ characterId: 'ageha-live' }));
+  });
+
   it('characterId クエリ未指定は DEFAULT_CHARACTER_ID を使う', async () => {
     mockGetSession.mockResolvedValue(validSession);
     const mockGet = jest.fn(async () => makeEntity('01:30', '09:30'));

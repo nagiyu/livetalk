@@ -48,7 +48,11 @@ const mockNoteList = jest.mocked(NoteList);
 beforeEach(() => {
   jest.clearAllMocks();
   mockFetchNotes.mockResolvedValue([]);
-  mockUseCharacter.mockReturnValue({ characterId: 'hiyori', setCharacterId: jest.fn() });
+  mockUseCharacter.mockReturnValue({
+    characterId: 'hiyori',
+    setCharacterId: jest.fn(),
+    availableCharacterIds: ['hiyori', 'ageha'],
+  });
   // デフォルトのモック実装（loaded/loading 表示）に戻す
   mockNoteList.mockImplementation(({ loading }) => (
     <div data-testid="note-list">{loading ? 'loading' : 'loaded'}</div>
@@ -57,7 +61,11 @@ beforeEach(() => {
 
 describe('NotesPage（characterId 連携）', () => {
   it('マウント時に useCharacter の characterId を fetchNotes に渡す', async () => {
-    mockUseCharacter.mockReturnValue({ characterId: 'hiyori', setCharacterId: jest.fn() });
+    mockUseCharacter.mockReturnValue({
+      characterId: 'hiyori',
+      setCharacterId: jest.fn(),
+      availableCharacterIds: ['hiyori', 'ageha'],
+    });
     render(<NotesPage />);
 
     await waitFor(() => {
@@ -66,7 +74,11 @@ describe('NotesPage（characterId 連携）', () => {
   });
 
   it('useCharacter が ageha を返す場合、fetchNotes に ageha を渡す', async () => {
-    mockUseCharacter.mockReturnValue({ characterId: 'ageha', setCharacterId: jest.fn() });
+    mockUseCharacter.mockReturnValue({
+      characterId: 'ageha',
+      setCharacterId: jest.fn(),
+      availableCharacterIds: ['hiyori', 'ageha'],
+    });
     render(<NotesPage />);
 
     await waitFor(() => {
@@ -123,11 +135,19 @@ describe('NotesPage レースコンディション対策', () => {
       .mockResolvedValueOnce([{ id: 'note-ageha-1', subject: 'アゲハのノート', sharedAt: 1 }]);
 
     // まず hiyori として描画（1回目の fetch が始まる）
-    mockUseCharacter.mockReturnValue({ characterId: 'hiyori', setCharacterId: jest.fn() });
+    mockUseCharacter.mockReturnValue({
+      characterId: 'hiyori',
+      setCharacterId: jest.fn(),
+      availableCharacterIds: ['hiyori', 'ageha'],
+    });
     const { rerender } = render(<NotesPage />);
 
     // ageha に切り替えて再描画（2回目の fetch が始まる）
-    mockUseCharacter.mockReturnValue({ characterId: 'ageha', setCharacterId: jest.fn() });
+    mockUseCharacter.mockReturnValue({
+      characterId: 'ageha',
+      setCharacterId: jest.fn(),
+      availableCharacterIds: ['hiyori', 'ageha'],
+    });
     rerender(<NotesPage />);
 
     // 2回目（ageha）が先に解決するのを待つ

@@ -3,7 +3,7 @@ sources:
   - web/src/app/api/lifecycle/route.ts
   - core/src/lifecycle/state-resolver.ts
   - core/src/constants.ts
-sources_hash: 836943d5fb22d0ea8dca4199edcaa28d917cb15596e6ce4f1741d67aff3fac39
+sources_hash: 5a90721d786cf7c73e5ae08ed21b9d0e598c39813aa9b49ae6b48768d03d4389
 ---
 
 # 生活サイクル API
@@ -18,7 +18,7 @@ sources_hash: 836943d5fb22d0ea8dca4199edcaa28d917cb15596e6ce4f1741d67aff3fac39
 
 ## 入力と出力
 
-- 問い合わせ `characterId` は任意。省略または登録外のときは `hiyori`
+- 問い合わせ `characterId` は任意。省略、登録外、またはその利用者が使えない[キャラクター](../term/character.md)のときは `hiyori`
 - 出力は `{ state: 'awake' | 'sleeping' }`。[生活サイクル](../term/lifecycle.md)の就寝・起床の時刻と、今の日本時間から決める。記録がなければ既定の 01:30 から 09:30 が就寝中
 
 ## エラー

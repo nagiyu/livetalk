@@ -2,7 +2,11 @@
 
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { getItem, setItem } from '@nagiyu/browser';
-import { DEFAULT_CLIENT_CHARACTER_ID, hasCharacterProfile } from './client-profiles';
+import {
+  DEFAULT_CLIENT_CHARACTER_ID,
+  canUseCharacter,
+  getAvailableProfileIds,
+} from './client-profiles';
 
 /**
  * CharacterContext 関連のエラーメッセージ定数。
@@ -22,9 +26,11 @@ export const CHARACTER_STORAGE_KEY = 'livetalk:selectedCharacterId';
 interface CharacterContextValue {
   /** 現在選択中のキャラクター ID */
   characterId: string;
+  /** この利用者が選べるキャラクター ID の一覧 */
+  availableCharacterIds: string[];
   /**
    * キャラクター ID を更新する。
-   * 未登録の id を渡した場合は状態を変更しない（無視する）。
+   * 未登録の id、またはこの利用者が使えない id を渡した場合は状態を変更しない（無視する）。
    */
   setCharacterId: (id: string) => void;
 }
@@ -39,25 +45,36 @@ const CharacterContext = createContext<CharacterContextValue | null>(null);
  *   ハイドレーション不一致を避けるため、useState 初期化子では localStorage を読まない）。
  * - マウント後に useEffect で localStorage から保存値を復元する。
  * - setCharacterId で有効な id を選択すると localStorage に保存する。
+ * - `roles` で使えないキャラ (管理者だけのキャラなど) は、保存値や URL で指定されても
+ *   選ばれず、既定のキャラのままになる。
  *
  * localStorage アクセスは共通部品 `@nagiyu/browser` の getItem/setItem 経由で行う
  * （SSR ガード・例外処理を共通化するため。素の localStorage を直接触らない）。
  */
-export function CharacterProvider({ children }: { children: React.ReactNode }) {
+export function CharacterProvider({
+  children,
+  roles = [],
+}: {
+  children: React.ReactNode;
+  /** 利用者のロール。サーバーのセッションから渡す。未ログインは空 */
+  roles?: string[];
+}) {
   const [characterId, setCharacterIdState] = useState<string>(DEFAULT_CLIENT_CHARACTER_ID);
 
   // マウント後（クライアントのみ）に localStorage から保存値を復元する。
   // getItem は SSR/未対応環境・例外時に null を返すため、ここでの追加ガードは不要。
   useEffect(() => {
     const stored = getItem<string>(CHARACTER_STORAGE_KEY);
-    if (stored !== null && hasCharacterProfile(stored)) {
+    if (stored !== null && canUseCharacter(roles, stored)) {
       setCharacterIdState(stored);
     }
+    // roles は表示中に変わらない（セッションごとにサーバーから渡される）ため、マウント時だけ見る
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const setCharacterId = (id: string) => {
-    // 未登録の id は無視する（状態を変えない）
-    if (!hasCharacterProfile(id)) return;
+    // 未登録の id、使えない id は無視する（状態を変えない）
+    if (!canUseCharacter(roles, id)) return;
     setCharacterIdState(id);
     // 選択した id を localStorage に保存する。
     // setItem は容量超過等で例外を投げ得るが、選択自体は維持したいので握りつぶす。
@@ -69,7 +86,9 @@ export function CharacterProvider({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <CharacterContext.Provider value={{ characterId, setCharacterId }}>
+    <CharacterContext.Provider
+      value={{ characterId, setCharacterId, availableCharacterIds: getAvailableProfileIds(roles) }}
+    >
       {children}
     </CharacterContext.Provider>
   );

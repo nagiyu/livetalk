@@ -101,4 +101,9 @@ export interface CharacterClientProfile {
    * 音声の技術属性（例: VOICEVOX の「冥鳴ひまり」）。
    */
   voice: CharacterAttribute;
+  /**
+   * true のキャラは `livetalk:admin` を持つ利用者にだけ見せる。
+   * 正式に出すかを決める前の試作のキャラに付ける。
+   */
+  adminOnly?: true;
 }

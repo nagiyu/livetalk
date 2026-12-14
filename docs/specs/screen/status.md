@@ -13,7 +13,7 @@ sources:
   - core/src/study/research-allowance.ts
   - core/src/repositories/study-usage-counting.ts
   - core/src/constants.ts
-sources_hash: 787010eba2e2f88519dca40026649ec368ecc5a98e1575eab5d9c67da7e2efcc
+sources_hash: f8c8c411276120b949884653af7190b310a7b4cac1aab3ffb800083850ba572d
 ---
 
 # ステータス画面
