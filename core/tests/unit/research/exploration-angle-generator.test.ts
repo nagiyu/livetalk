@@ -17,6 +17,7 @@ const input: ExplorationAnglePromptInput = {
   selfFactTexts: ['ボカロが好き'],
   knownWebFactTexts: ['新曲が公開された'],
   recentAngles: ['ボカロ 新作'],
+  otherRecentAngles: [],
   today: jst(2026, 10, 9),
 };
 

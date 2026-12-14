@@ -4,7 +4,7 @@ sources:
   - core/src/study/freshness-check.ts
   - core/src/knowledge/recent-web-facts.ts
   - core/src/constants.ts
-sources_hash: 05063571386f7198a897e95e93c75ec388e2e61629cac16eb5815dfed4e969a5
+sources_hash: f18144b76bb97c300bcabc81e14cc2cbc5380bea08f2203d763e2abf165a2e51
 ---
 
 # WEB fact

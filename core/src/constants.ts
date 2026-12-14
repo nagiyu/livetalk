@@ -381,6 +381,13 @@ export const ACQUIRE_SELF_STUDY_MIN_CARE = 1;
  */
 export const EXPLORATION_RECENT_ANGLES_LIMIT = 5;
 
+/**
+ * 角度の生成に渡す、ほかの起点で最近探索した角度の件数。
+ * 自発リサーチの候補の上限 (`ACQUIRE_SELF_STUDY_CANDIDATE_LIMIT`) と同じにし、候補になる起点の
+ * 直近の角度が 1 件ずつ入るようにする。似た話題が別の起点に分かれていても同じ検索を重ねないためである。
+ */
+export const EXPLORATION_OTHER_RECENT_ANGLES_LIMIT = 20;
+
 /** 角度の生成に渡す、すでに知っている WEB fact の件数 (新しい側から)。プロンプトの肥大を避けるため数件にする */
 export const EXPLORATION_KNOWN_WEB_FACT_LIMIT = 5;
 
