@@ -20,7 +20,7 @@ sources:
   - core/src/lib/llm-retry.ts
   - web/src/lib/server/voice.ts
   - web/src/lib/server/safety.ts
-sources_hash: 47f5c77d9c09ca90feb6d8f9921cadac78e9f27b61013807c5f8e80a0b78dd75
+sources_hash: 24ed04eee4503a026ae0be3c977a7622a3890b2f5d99151d66ea8a7d5596996f
 ---
 
 # OpenAI の使い方
