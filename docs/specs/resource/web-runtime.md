@@ -4,7 +4,7 @@ sources:
   - infra/lib/alb-stack.ts
   - infra/bin/app.ts
   - web/Dockerfile
-sources_hash: 58effa92074fee17f0ec7743088354434693c56c817abc3141e0f56faf47d266
+sources_hash: f53064d17dc2311be3680e33b800008f50d69784cdd35aa382702d988d843611
 ---
 
 # Web の実行環境
@@ -73,7 +73,7 @@ Next.js の Web と VOICEVOX を 1 つのタスクに同居させて動かす EC
 
 | グループ | 向き | 許可 |
 |---|---|---|
-| ALB | 入り | TCP 80 と TCP 443 を任意の IPv4 から |
+| ALB | 入り | TCP 80 を CloudFront のオリジン向けのプレフィックスリスト (`com.amazonaws.global.cloudfront.origin-facing`) から |
 | ALB | 出 | すべて |
 | タスク | 入り | TCP 3000 を ALB のセキュリティグループから。50021 は開けない |
 | タスク | 出 | すべて |
@@ -84,7 +84,7 @@ Next.js の Web と VOICEVOX を 1 つのタスクに同居させて動かす EC
 
 | パラメータ | 書くスタック | 読むスタック |
 |---|---|---|
-| `/nagiyu/livetalk/{env}/alb/dns-name` | ALB | CloudFront ([アセットの配信](./assets.md))、デプロイのワークフロー (ヘルスチェック) |
+| `/nagiyu/livetalk/{env}/alb/dns-name` | ALB | CloudFront ([アセットの配信](./assets.md))、デプロイのワークフロー (要約) |
 | `/nagiyu/livetalk/{env}/alb/arn` | ALB | アラーム ([監視](./monitoring.md)) |
 | `/nagiyu/livetalk/{env}/alb/listener-arn` | ALB | - |
 | `/nagiyu/livetalk/{env}/alb/target-group-arn` | ALB | Service、アラーム |
@@ -151,6 +151,7 @@ Next.js の Web と VOICEVOX を 1 つのタスクに同居させて動かす EC
 - 起動の時間を決めるのは、VOICEVOX のモデルのロードではなく、イメージの pull である。実測 (prod のタスク) では、起動の 81.6 秒の内訳は、イメージの pull が 37.5 秒、ヘルスチェックのポーリングの待ち、`livetalk-web` の起動である。VOICEVOX のエンジンは、既定で全話者のモデルをロードせず、話者ごとに遅れてロードするので、短い時間で HTTP に応答でき、メモリのピークが 690 MB に収まっていることとも合う。起動を短くするには、`startPeriod` ではなく pull の時間が効く
 - dev は Fargate Spot で費用を抑える。中断されても、サービスが自動でタスクを立て直す。prod は、利用中の中断を避けるため、オンデマンドにする
 - ALB のアイドルタイムアウトを 120 秒にする。LLM の応答をストリーミングで返すので、応答の間に長い無通信の時間が生じうる。ただし、前段の CloudFront のオリジンの読み取りのタイムアウトは 60 秒で ([アセットの配信](./assets.md))、CloudFront を経由する通信の実効の上限は 60 秒である
+- ALB の入りを CloudFront のオリジン向けの IP に絞る。ALB はインターネット向けで、任意の IP に開けると、CloudFront を迂回した直接のアクセスが平文の HTTP で届き、CloudFront で付けるレスポンスヘッダーも付かない。開けるのは、CloudFront → ALB が使う 80 だけである。プレフィックスリストの ID はリージョンごとに決まっているので、コードに直に持つ
 - クラスターを共有し、ALB などをサービスごとに持つ理由は[共有 ECS クラスター](https://github.com/nagiyu/nagiyu-platform/blob/develop/docs/platform/specs/resource/ecs-cluster.md)にある。LiveTalk では、LLM のストリーミングに長いアイドルタイムアウトが要るので、専用の ALB で調整できる
 - `NODE_ENV` には、`development` ではなく環境名 (`dev` / `prod`) を渡す。共通ライブラリのクッキー名の接尾辞とドメインの範囲を、Auth が発行するクッキーとそろえるため
 - `LIVETALK_ENV` と `NAGIYU_ENV` を別に持つのは、`next start` が `NODE_ENV` を `production` に上書きし、デプロイしたあとの dev と prod の判定に使えないため
