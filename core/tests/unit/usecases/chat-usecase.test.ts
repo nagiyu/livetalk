@@ -1,7 +1,9 @@
 import { runChatUseCase, type ChatEvent } from '../../../src/usecases/chat-usecase.js';
 import { hiyori } from '../../../src/characters/hiyori.js';
 import { MODERATION_REPLACEMENT_MESSAGES } from '../../../src/safety/templates.js';
-import type { ILLMClient } from '../../../src/llm-client/types.js';
+import { logger } from '@nagiyu/common';
+import type { IDecisionClient, ILLMClient } from '../../../src/llm-client/types.js';
+import { KNOWLEDGE_GATE_SHADOW_LOG_MESSAGE } from '../../../src/study/knowledge-gate-shadow.js';
 import type { IVoiceClient } from '../../../src/voice/types.js';
 import type { MessageRepository } from '../../../src/repositories/message.repository.interface.js';
 import type { SafetyEventRepository } from '../../../src/repositories/safety-event.repository.interface.js';
@@ -1820,5 +1822,119 @@ describe('runChatUseCase', () => {
       await new Promise((resolve) => setImmediate(resolve));
       expect(events[events.length - 1]).toEqual({ type: 'done' });
     });
+  });
+});
+
+describe('runChatUseCase の知識ゲートの並走（Decisions）', () => {
+  let infoSpy: jest.SpyInstance;
+
+  beforeEach(() => {
+    infoSpy = jest.spyOn(logger, 'info').mockImplementation(() => undefined);
+  });
+
+  afterEach(() => {
+    infoSpy.mockRestore();
+  });
+
+  function shadowLogs(): unknown[][] {
+    return infoSpy.mock.calls.filter((call) => call[0] === KNOWLEDGE_GATE_SHADOW_LOG_MESSAGE);
+  }
+
+  it('decisionClient があると、発話を Decisions にも問い、両方の結果をメッセージ ID 付きでログに出す', async () => {
+    const decisionClient: IDecisionClient = {
+      decidePredicate: jest.fn(async () => ({ probability: 0.2, model: 'gpt-6-luna' })),
+    };
+
+    await collectEvents(
+      runChatUseCase({
+        ...makeBaseParams(),
+        userText: 'おはよう',
+        llmClient: makeLLMClient(['おはよ']),
+        voiceClient: makeVoiceClient(),
+        messageRepository: makeRepo(),
+        decisionClient,
+      })
+    );
+    await new Promise((resolve) => setImmediate(resolve));
+
+    expect(decisionClient.decidePredicate).toHaveBeenCalledWith('おはよう', expect.any(String));
+    expect(shadowLogs()).toEqual([
+      [
+        KNOWLEDGE_GATE_SHADOW_LOG_MESSAGE,
+        expect.objectContaining({
+          messageId: 'gen-id',
+          classifyNeedsStudy: false,
+          decisionProbability: 0.2,
+        }),
+      ],
+    ]);
+  });
+
+  it('応答は Decisions を待たない', async () => {
+    const decisionClient: IDecisionClient = {
+      // 解決しない Promise。応答が待つと、テストが終わらない
+      decidePredicate: jest.fn(() => new Promise(() => undefined)),
+    };
+    const llm = makeLLMClient(['応答']);
+
+    const events = await collectEvents(
+      runChatUseCase({
+        ...makeBaseParams(),
+        userText: 'おはよう',
+        llmClient: llm,
+        voiceClient: makeVoiceClient(),
+        messageRepository: makeRepo(),
+        decisionClient,
+      })
+    );
+
+    expect(llm.chatStream).toHaveBeenCalled();
+    expect(events[events.length - 1]).toEqual({ type: 'done' });
+  });
+
+  it('Decisions が失敗しても、応答は今の方式の判定で進む', async () => {
+    const decisionClient: IDecisionClient = {
+      decidePredicate: jest.fn(async () => {
+        throw new Error('decision failed');
+      }),
+    };
+    const llm = makeLLMClient(['応答']);
+
+    const events = await collectEvents(
+      runChatUseCase({
+        ...makeBaseParams(),
+        userText: 'おはよう',
+        llmClient: llm,
+        voiceClient: makeVoiceClient(),
+        messageRepository: makeRepo(),
+        decisionClient,
+      })
+    );
+
+    expect(llm.chatStream).toHaveBeenCalled();
+    expect(events[events.length - 1]).toEqual({ type: 'done' });
+  });
+
+  it('WEB fact を持つ Topic を想起したときは、知識ゲートごと飛ばすので Decisions も呼ばない', async () => {
+    const decisionClient: IDecisionClient = {
+      decidePredicate: jest.fn(async () => ({ probability: 0.9, model: 'gpt-6-luna' })),
+    };
+
+    await collectEvents(
+      runChatUseCase({
+        ...makeBaseParams(),
+        userText: 'コーヒーについて教えて',
+        llmClient: makeLLMClient(['知ってるよ']),
+        voiceClient: makeVoiceClient(),
+        messageRepository: makeRepo(),
+        topicRetriever: makeTopicRetriever([
+          makeRetrievedTopic('コーヒー', [], ['コーヒーは眠気覚ましに良い']),
+        ]),
+        decisionClient,
+      })
+    );
+
+    expect(decisionClient.decidePredicate).not.toHaveBeenCalled();
+    expect(shadowLogs()).toHaveLength(0);
   });
 });
