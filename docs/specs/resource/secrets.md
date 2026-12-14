@@ -5,7 +5,7 @@ sources:
   - infra/lib/batch-stack.ts
   - infra/bin/app.ts
   - .github/workflows/deploy.yml
-sources_hash: 0ea614c4a31915da560a501147fe114b66e092e309d14ddda976bb562adbeb64
+sources_hash: ae030f1160456d0d55acdd4d8e6c43de25b29e1b5830b0d1c80d8d9a4dde3af6
 ---
 
 # シークレット
