@@ -49,7 +49,13 @@ jest.mock('next-auth/react', () => ({
   SessionProvider: ({ children }: { children: React.ReactNode }) => children,
 }));
 jest.mock('next/navigation', () => ({
-  useSearchParams: jest.fn(() => ({ get: jest.fn().mockReturnValue(null) })),
+  useSearchParams: jest.fn(() => ({
+    get: jest.fn().mockReturnValue(null),
+    has: jest.fn().mockReturnValue(false),
+    toString: () => '',
+  })),
+  useRouter: jest.fn(() => ({ replace: jest.fn() })),
+  usePathname: jest.fn(() => '/'),
 }));
 jest.mock('@/lib/pwa/standalone', () => ({
   isStandalone: jest.fn().mockReturnValue(false),
