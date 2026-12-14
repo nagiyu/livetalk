@@ -564,4 +564,79 @@ describe('DynamoDBTopicRepository', () => {
       ).rejects.toBeInstanceOf(DatabaseError);
     });
   });
+
+  describe('updateWebFactEscalationJudgment', () => {
+    it('判定した日と予定の日付を UpdateCommand で更新する', async () => {
+      const sent: unknown[] = [];
+      const repo = makeRepo(async (cmd) => {
+        sent.push(cmd);
+        return {
+          Attributes: {
+            PK: 'USER#u1',
+            SK: 'CHAR#hiyori#TOPIC#TOPIC-001#WEB#F1',
+            UserID: 'u1',
+            CharacterID: 'hiyori',
+            TopicID: 'TOPIC-001',
+            FactID: 'F1',
+            Text: 't',
+            SourceUrls: [],
+            Volatility: 'high',
+            ObservedAt: FIXED_NOW,
+            CreatedAt: FIXED_NOW,
+            EscalationJudgedOn: '2026-06-07',
+            EscalationEventDate: '2026-06-12',
+          },
+        };
+      });
+
+      await repo.updateWebFactEscalationJudgment(webFactKey, '2026-06-07', '2026-06-12');
+
+      const input = (sent[0] as UpdateCommand).input;
+      expect(Object.values(input.ExpressionAttributeValues ?? {})).toEqual(
+        expect.arrayContaining(['2026-06-07', '2026-06-12'])
+      );
+      expect(JSON.stringify(input)).not.toContain('NextReview');
+    });
+
+    it('日付なし (null) は属性の削除ではなく空文字で保存する', async () => {
+      const sent: unknown[] = [];
+      const repo = makeRepo(async (cmd) => {
+        sent.push(cmd);
+        return { Attributes: {} };
+      });
+
+      await repo
+        .updateWebFactEscalationJudgment(webFactKey, '2026-06-07', null)
+        .catch(() => undefined);
+
+      const input = (sent[0] as UpdateCommand).input;
+      expect(Object.values(input.ExpressionAttributeValues ?? {})).toEqual(
+        expect.arrayContaining(['2026-06-07', ''])
+      );
+      expect(input.UpdateExpression ?? '').not.toContain('REMOVE');
+    });
+
+    it('対象が存在しなければ warn を出して何もしない', async () => {
+      const warn = jest.spyOn(logger, 'warn').mockImplementation(() => undefined);
+      const repo = makeRepo(async () => {
+        throw conditionalFailure(false);
+      });
+
+      await expect(
+        repo.updateWebFactEscalationJudgment(webFactKey, '2026-06-07', null)
+      ).resolves.toBeUndefined();
+      expect(warn).toHaveBeenCalledTimes(1);
+      warn.mockRestore();
+    });
+
+    it('その他のエラーは DatabaseError でラップする', async () => {
+      const repo = makeRepo(async () => {
+        throw new Error('boom');
+      });
+
+      await expect(
+        repo.updateWebFactEscalationJudgment(webFactKey, '2026-06-07', null)
+      ).rejects.toBeInstanceOf(DatabaseError);
+    });
+  });
 });

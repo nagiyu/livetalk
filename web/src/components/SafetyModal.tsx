@@ -99,10 +99,11 @@ export default function SafetyModal({ open, resources, onClose }: SafetyModalPro
         </List>
 
         {emergencyResource && (
+          // 赤は枠だけに使い、地は塗らない。塗った地の上では、番号のリンクの色が溶けて読めなくなるため
           <Box
             sx={{
-              bgcolor: 'error.light',
-              color: 'error.contrastText',
+              border: 2,
+              borderColor: 'error.main',
               p: 2,
               borderRadius: 1,
               textAlign: 'center',

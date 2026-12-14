@@ -363,4 +363,53 @@ describe('InMemoryTopicRepository', () => {
       await expect(repo.updateWebFactObservation(key, { observedAt: 1 })).resolves.toBeUndefined();
     });
   });
+
+  describe('updateWebFactEscalationJudgment', () => {
+    const missingKey = {
+      userId: 'u1',
+      characterId: 'hiyori',
+      topicId: 'missing',
+      factId: 'missing',
+    };
+
+    it('存在しない fact への更新は no-op（例外を投げない）', async () => {
+      await expect(
+        repo.updateWebFactEscalationJudgment(missingKey, '2026-06-07', null)
+      ).resolves.toBeUndefined();
+    });
+
+    it('判定した日と予定の日付だけを更新し、日付なしは null で読み戻せる', async () => {
+      const created = await repo.putWebFact({
+        userId: 'u1',
+        characterId: 'hiyori',
+        topicId: 't1',
+        factId: 'F1',
+        text: '新作が発売される',
+        sourceUrls: [],
+        volatility: 'high',
+        nextReview: 5,
+        observedAt: 1,
+      });
+      const key = {
+        userId: 'u1',
+        characterId: 'hiyori',
+        topicId: 't1',
+        factId: 'F1',
+      };
+
+      await repo.updateWebFactEscalationJudgment(key, '2026-06-07', '2026-06-12');
+      expect((await repo.listWebFacts('u1', 'hiyori', 't1'))[0]).toEqual({
+        ...created,
+        escalationJudgedOn: '2026-06-07',
+        escalationEventDate: '2026-06-12',
+      });
+
+      await repo.updateWebFactEscalationJudgment(key, '2026-06-08', null);
+      expect((await repo.listWebFacts('u1', 'hiyori', 't1'))[0]).toEqual({
+        ...created,
+        escalationJudgedOn: '2026-06-08',
+        escalationEventDate: null,
+      });
+    });
+  });
 });
