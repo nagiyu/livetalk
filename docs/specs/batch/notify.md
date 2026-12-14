@@ -10,7 +10,7 @@ sources:
   - core/src/study/active-window.ts
   - core/src/study/freshness-check.ts
   - core/src/constants.ts
-sources_hash: f63e94890273c4f0d281fc2c854cd30132a9e21d9a1b52f823d4a8a16d30c4c7
+sources_hash: 0321f93b545fc256644aba6e32611d8b8d3b16bcaf740edca8ff8f1f2751e714
 ---
 
 # 通知バッチ (notify)
@@ -27,6 +27,7 @@ sources_hash: f63e94890273c4f0d281fc2c854cd30132a9e21d9a1b52f823d4a8a16d30c4c7
 
 | 条件 | 外れる範囲 |
 |---|---|
+| [同意](../term/consent.md)が有効でない利用者 | その利用者の全部 |
 | Push の購読がない利用者 | その利用者の全部 |
 | [lifecycle](../term/lifecycle.md) がないキャラクター | そのキャラクターの全部 |
 | キャラクターが就寝中 | そのキャラクターの重要通知・平常通知とも |
@@ -38,7 +39,9 @@ sources_hash: f63e94890273c4f0d281fc2c854cd30132a9e21d9a1b52f823d4a8a16d30c4c7
 
 ```mermaid
 flowchart TD
-    A{Push の購読がある} -->|いいえ| X([対象外])
+    C{同意が有効} -->|いいえ| X([対象外])
+    C -->|はい| A{Push の購読がある}
+    A -->|いいえ| X
     A -->|はい| L{キャラクターに lifecycle があり<br/>就寝中でない}
     L -->|いいえ| Y([そのキャラクターは飛ばす])
     L -->|はい| J{① 重要通知の候補があり<br/>今日の件数が上限未満}

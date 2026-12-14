@@ -246,7 +246,7 @@ export class LiveTalkEcsServiceStack extends cdk.Stack {
     const voicevoxContainer = this.taskDefinition.addContainer('voicevox', {
       containerName: 'voicevox',
       image: ecs.ContainerImage.fromRegistry(
-        'voicevox/voicevox_engine:cpu-0.25.2@sha256:eb8c7f46a7d01217d1ff2b6f018261faedeceded3cc756b4fbbf371791ad6c90'
+        'voicevox/voicevox_engine:cpu-0.26.2@sha256:5bab72a79a45f2ad899a531200042800e149670d3b2ad7a5a1d66e5671ddfd3b'
       ),
       // VV_CPU_NUM_THREADS で並列合成リクエストを処理できるようにする（Issue #3356）。
       // 当初は command で --cpu_num_threads を渡したが Docker CMD 上書きの影響で
@@ -266,8 +266,15 @@ export class LiveTalkEcsServiceStack extends cdk.Stack {
           protocol: ecs.Protocol.TCP,
         },
       ],
+      // イメージには curl・wget・Python が無いので、bash の /dev/tcp で /version を GET し、
+      // 応答の 1 行目が 200 かで判定する。つながらないときも 200 以外のときも、終了コードは 1 になる。
       healthCheck: {
-        command: ['CMD-SHELL', 'curl -f http://localhost:50021/version || exit 1'],
+        command: [
+          'CMD',
+          'bash',
+          '-c',
+          "exec 3<>/dev/tcp/127.0.0.1/50021 && printf 'GET /version HTTP/1.0\\r\\n\\r\\n' >&3 && head -n 1 <&3 | grep -q ' 200 '",
+        ],
         interval: cdk.Duration.seconds(15),
         timeout: cdk.Duration.seconds(5),
         retries: 5,
