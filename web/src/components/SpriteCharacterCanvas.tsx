@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type MutableRefObject, type RefObject } from 'react';
 import Image from 'next/image';
 import { Box, Typography } from '@mui/material';
 import type { LifecycleState } from '@nagiyu/livetalk-core';
@@ -28,6 +28,14 @@ export interface SpriteCharacterCanvasProps {
    * audioBuffer が指定されているのに audioContext が null の場合は再生しない。
    */
   audioContext?: AudioContext | null;
+  /**
+   * 通話で受けている音声。指定すると、この音量で口パクを動かす。
+   *
+   * 音は親が `<audio autoplay>` で鳴らす前提で、ここでは analyser にだけつなぎ、出力には
+   * つながない（二重に鳴らさない）。Chrome は、メディア要素に付けていない WebRTC の受信音声を
+   * Web Audio に流さないため、親が必ず `<audio>` に付ける。audioContext も必要。
+   */
+  mediaStream?: MediaStream | null;
   /** 「考え中 / 話している / 待機中」の状態テキスト */
   statusText?: string;
   /** 生活サイクル状態（現在は参照のみ・将来の拡張用） */
@@ -36,6 +44,70 @@ export interface SpriteCharacterCanvasProps {
   onPlaybackEnd?: () => void;
   /** 音声再生エラー時のコールバック */
   onPlaybackError?: (error: Error) => void;
+}
+
+// 口を開く閾値 > 閉じる閾値のヒステリシスで、境界付近のチラつき（パカパカ）を抑える（dev で調整可）。
+const MOUTH_OPEN_THRESHOLD = 0.1;
+const MOUTH_CLOSE_THRESHOLD = 0.05;
+
+/**
+ * 口パクの AnalyserNode を、PlaceholderCanvas / Live2DCanvas と合わせて設定する。
+ * smoothingTimeConstant は開閉の追従を素早くするため低め（0.5）にする。
+ */
+function configureLipsyncAnalyser(analyser: AnalyserNode): void {
+  analyser.fftSize = 256;
+  analyser.minDecibels = -90;
+  analyser.maxDecibels = -10;
+  analyser.smoothingTimeConstant = 0.5;
+}
+
+/** 口を閉じた状態に戻す（開いた口を隠し、閉じた口を表示する） */
+function closeMouth(
+  mouthOpen: RefObject<HTMLDivElement | null>,
+  mouthClosed: RefObject<HTMLDivElement | null>
+): void {
+  if (mouthOpen.current) mouthOpen.current.style.opacity = '0';
+  if (mouthClosed.current) mouthClosed.current.style.opacity = '1';
+}
+
+/**
+ * requestAnimationFrame ループで音量レベルを算出して mouthOpen を二値（開/閉）で駆動する。
+ * ぬるっとした連続フェードをやめ、しきい値で口をパッと開閉する。
+ * AudioBuffer の再生と MediaStream の受信音声の両方で同じ作りを使う。
+ */
+function startLipsync(
+  analyser: AnalyserNode,
+  mouthOpen: RefObject<HTMLDivElement | null>,
+  mouthClosed: RefObject<HTMLDivElement | null>,
+  rafId: MutableRefObject<number | null>,
+  isCancelled: () => boolean
+): void {
+  const dataArray = new Uint8Array(analyser.frequencyBinCount);
+  let mouthIsOpen = false;
+  const animate = () => {
+    if (isCancelled()) return;
+    rafId.current = requestAnimationFrame(animate);
+
+    analyser.getByteFrequencyData(dataArray);
+    // 全周波数ビンの平均を 0〜255 → 0〜1 に正規化する（PlaceholderCanvas と同じ算出）
+    let sum = 0;
+    for (let i = 0; i < dataArray.length; i++) {
+      sum += dataArray[i];
+    }
+    const avg = sum / dataArray.length / 255;
+
+    // ヒステリシス付きで開閉状態を更新する
+    if (!mouthIsOpen && avg >= MOUTH_OPEN_THRESHOLD) {
+      mouthIsOpen = true;
+    } else if (mouthIsOpen && avg < MOUTH_CLOSE_THRESHOLD) {
+      mouthIsOpen = false;
+    }
+
+    // 開/閉を排他で切り替える（開いている間は閉じた口を隠して下から透けないようにする）
+    if (mouthOpen.current) mouthOpen.current.style.opacity = mouthIsOpen ? '1' : '0';
+    if (mouthClosed.current) mouthClosed.current.style.opacity = mouthIsOpen ? '0' : '1';
+  };
+  animate();
 }
 
 /**
@@ -60,6 +132,7 @@ export default function SpriteCharacterCanvas({
   characterId,
   audioBuffer,
   audioContext,
+  mediaStream,
   statusText,
   // lifecycleState は将来の拡張用。現時点では参照しない（sprite は sleeping 表現なし）
   lifecycleState: _lifecycleStateUnused, // eslint-disable-line @typescript-eslint/no-unused-vars
@@ -147,51 +220,12 @@ export default function SpriteCharacterCanvas({
       source.buffer = audioBuffer;
 
       analyser = audioContext.createAnalyser();
-      // fftSize・dB 範囲は PlaceholderCanvas / Live2DCanvas と合わせる。
-      // smoothingTimeConstant は開閉の追従を素早くするため低め（0.5）にする。
-      analyser.fftSize = 256;
-      analyser.minDecibels = -90;
-      analyser.maxDecibels = -10;
-      analyser.smoothingTimeConstant = 0.5;
+      configureLipsyncAnalyser(analyser);
 
       source.connect(analyser);
       analyser.connect(audioContext.destination);
 
-      // requestAnimationFrame ループで音量レベルを算出して mouthOpen を二値（開/閉）で駆動する。
-      // ぬるっとした連続フェードをやめ、しきい値で口をパッと開閉する。
-      // 開く閾値 > 閉じる閾値のヒステリシスで、境界付近のチラつき（パカパカ）を抑える（dev で調整可）。
-      const MOUTH_OPEN_THRESHOLD = 0.1;
-      const MOUTH_CLOSE_THRESHOLD = 0.05;
-      const dataArray = new Uint8Array(analyser.frequencyBinCount);
-      let mouthIsOpen = false;
-      const animateLipsync = () => {
-        if (cancelled || !analyser) return;
-        lipsyncRafIdRef.current = requestAnimationFrame(animateLipsync);
-
-        analyser.getByteFrequencyData(dataArray);
-        // 全周波数ビンの平均を 0〜255 → 0〜1 に正規化する（PlaceholderCanvas と同じ算出）
-        let sum = 0;
-        for (let i = 0; i < dataArray.length; i++) {
-          sum += dataArray[i];
-        }
-        const avg = sum / dataArray.length / 255;
-
-        // ヒステリシス付きで開閉状態を更新する
-        if (!mouthIsOpen && avg >= MOUTH_OPEN_THRESHOLD) {
-          mouthIsOpen = true;
-        } else if (mouthIsOpen && avg < MOUTH_CLOSE_THRESHOLD) {
-          mouthIsOpen = false;
-        }
-
-        // 開/閉を排他で切り替える（開いている間は閉じた口を隠して下から透けないようにする）
-        if (mouthOpenRef.current) {
-          mouthOpenRef.current.style.opacity = mouthIsOpen ? '1' : '0';
-        }
-        if (mouthClosedRef.current) {
-          mouthClosedRef.current.style.opacity = mouthIsOpen ? '0' : '1';
-        }
-      };
-      animateLipsync();
+      startLipsync(analyser, mouthOpenRef, mouthClosedRef, lipsyncRafIdRef, () => cancelled);
 
       source.onended = () => {
         if (cancelled) return;
@@ -200,12 +234,7 @@ export default function SpriteCharacterCanvas({
           cancelAnimationFrame(lipsyncRafIdRef.current);
           lipsyncRafIdRef.current = null;
         }
-        if (mouthOpenRef.current) {
-          mouthOpenRef.current.style.opacity = '0';
-        }
-        if (mouthClosedRef.current) {
-          mouthClosedRef.current.style.opacity = '1';
-        }
+        closeMouth(mouthOpenRef, mouthClosedRef);
         onPlaybackEndRef.current?.();
       };
 
@@ -230,6 +259,38 @@ export default function SpriteCharacterCanvas({
       analyser?.disconnect();
     };
   }, [audioBuffer, audioContext]);
+
+  // 通話の受信音声（MediaStream）の音量で口パクを動かす。
+  // 音は親の <audio> が鳴らすので、source は analyser にだけつなぐ（destination につなぐと二重に鳴る）。
+  useEffect(() => {
+    if (!mediaStream || !audioContext) return;
+
+    let cancelled = false;
+    let source: MediaStreamAudioSourceNode | null = null;
+    let analyser: AnalyserNode | null = null;
+
+    try {
+      source = audioContext.createMediaStreamSource(mediaStream);
+      analyser = audioContext.createAnalyser();
+      configureLipsyncAnalyser(analyser);
+      source.connect(analyser);
+      startLipsync(analyser, mouthOpenRef, mouthClosedRef, lipsyncRafIdRef, () => cancelled);
+    } catch (err) {
+      const error = err instanceof Error ? err : new Error(String(err));
+      onPlaybackErrorRef.current?.(error);
+    }
+
+    return () => {
+      cancelled = true;
+      if (lipsyncRafIdRef.current !== null) {
+        cancelAnimationFrame(lipsyncRafIdRef.current);
+        lipsyncRafIdRef.current = null;
+      }
+      source?.disconnect();
+      analyser?.disconnect();
+      closeMouth(mouthOpenRef, mouthClosedRef);
+    };
+  }, [mediaStream, audioContext]);
 
   // 画像パスと alt テキストを取得する（取得失敗時はフォールバック）
   let spritePaths: {

@@ -14,6 +14,7 @@ export {
   getCharacterClientProfile,
   hasCharacterProfile,
   canUseCharacter,
+  canLiveCall,
   getAvailableProfileIds,
   AGEHA_LIVE_CHARACTER_ID,
   getRegisteredProfileIds,
