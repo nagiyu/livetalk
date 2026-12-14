@@ -1,4 +1,4 @@
-import { parseJstDateString, toJstDateString, toJstDayStartMs } from '@nagiyu/common';
+import { logger, parseJstDateString, toJstDateString, toJstDayStartMs } from '@nagiyu/common';
 import type { ILLMClient } from '../llm-client/types.js';
 import { EscalationSchema } from '../llm-client/schemas/escalation.schema.js';
 import type { TopicEntity } from '../entities/topic.entity.js';
@@ -55,6 +55,11 @@ export interface DetectCriticalInput {
    * 予定の日付が違う (延期など) ものは新しい予定として扱う。
    */
   sentCriticals?: SentCritical[];
+  /**
+   * LLM で取り出した予定の日付を、その日のうちは使い回すために WEB fact へ保存する関数。
+   * 失敗しても判定は止めない (次の回で再び LLM を呼ぶだけ)。未指定なら保存せず毎回 LLM を呼ぶ。
+   */
+  saveJudgment?: (fact: WebFactEntity, judgedOn: string, eventDate: string | null) => Promise<void>;
 }
 
 /**
@@ -93,6 +98,26 @@ function isUrgent(eventDate: string | null, now: Date): boolean {
 }
 
 /**
+ * 判定結果を保存する。保存は次回以降の LLM 呼び出しを省くためだけなので、失敗しても判定は続ける。
+ */
+async function saveEscalationJudgment(
+  save: DetectCriticalInput['saveJudgment'],
+  fact: WebFactEntity,
+  judgedOn: string,
+  eventDate: string | null
+): Promise<void> {
+  if (!save) return;
+  try {
+    await save(fact, judgedOn, eventDate);
+  } catch (error) {
+    logger.warn('[detectCriticalTopic] 判定結果の保存に失敗しました (次の回で再判定します)', {
+      factId: fact.factId,
+      error,
+    });
+  }
+}
+
+/**
  * Topic 候補リストから時間帯外でも配信すべきクリティカル情報を判定する。
  *
  * 判定ロジック（AND ゲート）:
@@ -109,11 +134,13 @@ function isUrgent(eventDate: string | null, now: Date): boolean {
  *     (日付が変わっていれば新しい予定として通す。日付は LLM を呼ぶまで分からない)
  *   - 予定の日付が記録に無い旧データは、日付を比べられないため話題ごと外す
  *     (LLM も呼ばない)。記録は 30 日で消えるので、延期の再通知を逃すのはその間だけ
+ * - 同じ WEB fact の同じ日の判定は 1 度だけ LLM で行い、結果 (予定の日付) を saveJudgment で保存して使い回す。
+ *   LLM が失敗したときは保存しない
  * - 候補が複数あっても最初に urgent と判定した 1 件のみ返す（頻度キャップはバッチ側で担保）
  * - LLM 呼び出し失敗は best-effort（例外を握りつぶして次の候補へ）
  */
 export async function detectCriticalTopic(input: DetectCriticalInput): Promise<EscalationResult> {
-  const { candidates, careThreshold, llmClient, now, sentCriticals = [] } = input;
+  const { candidates, careThreshold, llmClient, now, sentCriticals = [], saveJudgment } = input;
 
   // 話題ごとの送り済み予定日。null は日付不明の旧データで、話題ごと送り済みとして扱う
   const sentDatesByTopic = new Map<string, Set<string> | null>();
@@ -146,26 +173,34 @@ export async function detectCriticalTopic(input: DetectCriticalInput): Promise<E
 
     for (const webFact of recentWebFacts) {
       try {
-        const result = await llmClient.chatStructured(
-          [
-            { role: 'system', content: buildEscalationPrompt(todayStr) },
-            {
-              role: 'user',
-              content: `トピック: ${topic.subject}\n内容: ${webFact.text}`,
-            },
-          ],
-          EscalationSchema,
-          { purpose: 'classify' }
-        );
+        // 結果は fact の本文と今日の日付だけで決まるため、同じ日に判定済みなら LLM を呼ばない
+        let eventDate: string | null;
+        if (webFact.escalationJudgedOn === todayStr && webFact.escalationEventDate !== undefined) {
+          eventDate = webFact.escalationEventDate;
+        } else {
+          const result = await llmClient.chatStructured(
+            [
+              { role: 'system', content: buildEscalationPrompt(todayStr) },
+              {
+                role: 'user',
+                content: `トピック: ${topic.subject}\n内容: ${webFact.text}`,
+              },
+            ],
+            EscalationSchema,
+            { purpose: 'classify' }
+          );
+          eventDate = result.eventDate ?? null;
+          await saveEscalationJudgment(saveJudgment, webFact, todayStr, eventDate);
+        }
 
-        if (result.eventDate && isUrgent(result.eventDate, now)) {
+        if (eventDate && isUrgent(eventDate, now)) {
           // 同じ予定は送り済み。別の fact・候補に同じ話題の別の予定があれば拾う
-          if (sentDates?.has(result.eventDate)) continue;
+          if (sentDates?.has(eventDate)) continue;
           return {
             isCritical: true,
             topicId: topic.topicId,
             factId: webFact.factId,
-            eventDate: result.eventDate,
+            eventDate,
           };
         }
       } catch {
