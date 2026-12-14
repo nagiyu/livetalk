@@ -18,6 +18,7 @@ sources_hash: cb193b63cdbd952178efb582a2df4840edb5f018ca0567e0305d6a5315f25fd5
 | 権限なし | 403 | `FORBIDDEN` |
 | 入力の不正 | 400 | API ごとのコード (`INVALID_REQUEST` など) |
 | 対象が見つからない | 404 | `NOT_FOUND` |
+| 上流 (OpenAI) の失敗 | 502 | API ごとに決めたコード (通話のセッションの作成は `UPSTREAM_ERROR`) |
 | 想定していない例外 | 500 | API ごとに決めたコード (`FETCH_FAILED` など)。決めていない API は `INTERNAL_ERROR` |
 
 - 想定していない例外は、ルートの入口で受け止めて 500 にし、[ErrorEvent](https://github.com/nagiyu/nagiyu-platform/blob/develop/docs/platform/specs/term/error-event.md) として Admin へ報告する ([エラー通知の経路](https://github.com/nagiyu/nagiyu-platform/blob/develop/docs/services/admin/specs/flow/error-notification.md))

@@ -36,4 +36,16 @@ export interface CharacterDefinition {
     displayText: string;
     creditName: string;
   };
+  /**
+   * 通話 (OpenAI GPT-Live) で話せるキャラの設定。持たないキャラは通話できない。
+   * 声はセッションの開始後に変えられないため、キャラの定義として持つ。
+   */
+  liveCall?: LiveCallConfig;
+}
+
+/** 通話で使える声。日本語の声は harema (女性) と shida (男性) */
+export type LiveCallVoice = 'harema' | 'shida';
+
+export interface LiveCallConfig {
+  voice: LiveCallVoice;
 }
