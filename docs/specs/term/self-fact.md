@@ -2,7 +2,7 @@
 sources:
   - core/src/entities/self-fact.entity.ts
   - core/src/usecases/forget-self-fact.usecase.ts
-sources_hash: ae94dd8d6135a028b2ef34d6dc6b9271f015c3e8ca94eaa8cd9562a89565b3ab
+sources_hash: 4ce57b1c91b9c9ed27db334c50c2f07a51686325fab42f02c4283b268d103cc1
 ---
 
 # SELF fact
