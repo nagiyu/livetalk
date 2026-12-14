@@ -11,7 +11,7 @@ sources:
   - core/src/repositories/study-usage-counting.ts
   - core/src/lifecycle/state-resolver.ts
   - core/src/constants.ts
-sources_hash: 456e22df48931cd6ed0b02c8cc5fdc1d60ce5b782a5922e164d49dee0ba18145
+sources_hash: dd1dd5f97392c104af1d14d432b6958476cf9889d94032fe63c6e9b03cc90971
 ---
 
 # 勉強バッチ (acquire)
@@ -30,6 +30,7 @@ sources_hash: 456e22df48931cd6ed0b02c8cc5fdc1d60ce5b782a5922e164d49dee0ba18145
 
 | 条件 | 外れる範囲 |
 |---|---|
+| [同意](../term/consent.md)が有効でない利用者 | その利用者の全部。区分の人数にも数えず、回数も数えない |
 | 区分の 1 日の回数が 0 回 (お試しを過ぎた無料の利用者。[上限](#上限)) | その利用者の全部。キャラクターを見ず、回数も数えない |
 | [lifecycle](../term/lifecycle.md) がない (週次の活動時間学習バッチが作る) | 全部。勉強中の人数にも数えない |
 | [勉強の停止](../term/study-pause.md) (利用者の最後の発話から 72 時間以上、または発話なし) | 全部。勉強中の人数にも数えない |
@@ -38,11 +39,13 @@ sources_hash: 456e22df48931cd6ed0b02c8cc5fdc1d60ce5b782a5922e164d49dee0ba18145
 
 ## 処理
 
-利用者ごとに、まず区分と 1 日の回数を決める ([上限](#上限))。そのあと利用者 × キャラクターごとに、次の流れで進む。
+利用者ごとに、まず同意を確かめ、区分と 1 日の回数を決める ([上限](#上限))。そのあと利用者 × キャラクターごとに、次の流れで進む。
 
 ```mermaid
 flowchart TD
-    U([利用者]) --> Z{区分の 1 日の回数が<br/>0 回}
+    U([利用者]) --> C{同意が有効}
+    C -->|いいえ| X0
+    C -->|はい| Z{区分の 1 日の回数が<br/>0 回}
     Z -->|はい| X0([その利用者は対象外])
     Z -->|いいえ| S([利用者 × キャラクター])
     S --> A{lifecycle があり<br/>勉強の停止でない}
