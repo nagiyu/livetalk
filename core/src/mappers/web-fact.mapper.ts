@@ -26,6 +26,7 @@ const WEB_FACT_VOLATILITIES: readonly WebFactVolatility[] = [
  * `WebFactEntity ↔ DynamoDB Item` の変換と PK/SK 組み立てを担当する Mapper。
  *
  * `nextReview` は鮮度確認が要るかの判定に使うため、あるときだけ保存する。
+ * 重要通知の判定結果 (`escalationJudgedOn` / `escalationEventDate`) も、判定したときだけ保存する。
  * Entity は更新日時を持たないため、`UpdatedAt` は store が書く値だけを保存する。
  */
 export class WebFactMapper implements EntityMapper<WebFactEntity, WebFactKey> {
@@ -62,6 +63,11 @@ export class WebFactMapper implements EntityMapper<WebFactEntity, WebFactKey> {
       CreatedAt: entity.createdAt,
       // stable な fact は NextReview を持たず、再確認の対象外
       ...(entity.nextReview !== undefined && { NextReview: entity.nextReview }),
+      // 予定の日付が無い判定 (null) も「判定済み」を表すため、空文字で保存して日付の有無と区別する
+      ...(entity.escalationJudgedOn !== undefined && {
+        EscalationJudgedOn: entity.escalationJudgedOn,
+        EscalationEventDate: entity.escalationEventDate ?? '',
+      }),
     };
   }
 
@@ -77,6 +83,10 @@ export class WebFactMapper implements EntityMapper<WebFactEntity, WebFactKey> {
       Volatility: requiredPatchValue(changes.volatility, 'Volatility'),
       ObservedAt: requiredPatchValue(changes.observedAt, 'ObservedAt'),
       NextReview: optionalPatchValue(changes.nextReview),
+      EscalationJudgedOn: optionalPatchValue(changes.escalationJudgedOn),
+      // null は属性の削除ではなく「日付なしと判定した」ことなので、削除にせず空文字で保存する
+      EscalationEventDate:
+        changes.escalationEventDate === null ? '' : optionalPatchValue(changes.escalationEventDate),
     };
   }
 
@@ -93,6 +103,13 @@ export class WebFactMapper implements EntityMapper<WebFactEntity, WebFactKey> {
       createdAt: readTimestamp(item, 'CreatedAt'),
       ...(item.NextReview !== undefined && {
         nextReview: validateTimestampField(item.NextReview, 'NextReview'),
+      }),
+      ...(item.EscalationJudgedOn !== undefined && {
+        escalationJudgedOn: validateStringField(item.EscalationJudgedOn, 'EscalationJudgedOn'),
+        escalationEventDate:
+          item.EscalationEventDate === undefined || item.EscalationEventDate === ''
+            ? null
+            : validateStringField(item.EscalationEventDate, 'EscalationEventDate'),
       }),
     };
   }
