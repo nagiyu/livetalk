@@ -125,7 +125,11 @@ function makeMessageRepo(messages = [{ role: 'user', createdAt: Date.now() - 100
   };
 }
 
-/** デフォルトの Topic ヘッダ（care 降順を模擬した 1 件）。 */
+/**
+ * デフォルトの Topic ヘッダ（care 降順を模擬した 1 件）。
+ * 平常通知は WEB fact を持つ Topic だけを話題にするので、既定では各 Topic が
+ * 確認の要らない WEB fact を 1 件持つものとする。
+ */
 function makeTopicRepo(
   topics: Array<{ topicId: string; subject: string; care: number }> = [
     { topicId: 't1', subject: 'TypeScript', care: 5 },
@@ -133,7 +137,7 @@ function makeTopicRepo(
 ) {
   return {
     listTopicHeadersByCareDesc: jest.fn().mockResolvedValue(topics),
-    listWebFacts: jest.fn().mockResolvedValue([]),
+    listWebFacts: jest.fn().mockResolvedValue([{ factId: 'f0', volatility: 'stable' }]),
   };
 }
 
@@ -875,6 +879,109 @@ describe('notifyAllUsers', () => {
       expect(notifEventRepo.put).toHaveBeenCalledWith(
         expect.objectContaining({ topicId: undefined })
       );
+    });
+
+    describe('WEB fact を持つ Topic だけを話題にする', () => {
+      // care を重要通知の閾値未満にし、平常通知の話題選びで WEB fact を読む経路を通す
+      const topics = [
+        { topicId: 't1', subject: 'TypeScript', care: 2 },
+        { topicId: 't2', subject: 'React', care: 2 },
+        { topicId: 't3', subject: 'Node.js', care: 1 },
+      ];
+
+      function usedEvent(topicId: string) {
+        return {
+          topicId,
+          kind: 'normal',
+          characterId: 'hiyori',
+          createdAt: Date.now() - DAY,
+          userId: 'u1',
+          notifId: `n-${topicId}`,
+          title: 'x',
+          body: 'x',
+          updatedAt: 0,
+          expiresAt: 0,
+        };
+      }
+
+      async function runNormal(options: {
+        withWebFacts: string[];
+        usedTopicIds?: string[];
+        failingTopicIds?: string[];
+      }) {
+        const topicRepo = {
+          ...makeTopicRepo(topics),
+          listWebFacts: jest.fn(async (_u: string, _c: string, topicId: string) => {
+            if (options.failingTopicIds?.includes(topicId)) throw new Error('読み取り失敗');
+            return options.withWebFacts.includes(topicId)
+              ? [{ factId: `f-${topicId}`, volatility: 'stable' }]
+              : [];
+          }),
+        };
+        const notifEventRepo = {
+          listByUser: jest.fn().mockResolvedValue((options.usedTopicIds ?? []).map(usedEvent)),
+          put: jest.fn().mockResolvedValue({}),
+        };
+        mockDetectCriticalTopic.mockResolvedValue({
+          isCritical: false,
+          topicId: null,
+          factId: null,
+        });
+        mockShouldNotifyNow.mockReturnValue({
+          notify: true,
+          kind: 'normal',
+          toneBucket: 'normal',
+          elapsedMs: DAY,
+        });
+        mockSendWebPush.mockResolvedValue(true);
+
+        const { notifyAllUsers } = await import('../../../src/usecases/notify.usecase.js');
+        await notifyAllUsers(
+          makeParams({ topicRepo: topicRepo as never, notifEventRepo: notifEventRepo as never })
+        );
+        return { notifEventRepo };
+      }
+
+      it('WEB fact の無い Topic は care が高くても飛ばし、WEB fact を持つ Topic を選ぶ', async () => {
+        const { notifEventRepo } = await runNormal({ withWebFacts: ['t3'] });
+
+        expect(core.buildNotificationMessage).toHaveBeenCalledWith(
+          expect.objectContaining({ knowledgeTopic: 'Node.js' }),
+          expect.any(Number)
+        );
+        expect(core.buildSuggestedReply).toHaveBeenCalledWith('Node.js');
+        expect(notifEventRepo.put).toHaveBeenCalledWith(expect.objectContaining({ topicId: 't3' }));
+      });
+
+      it('どの Topic も WEB fact を持たなければ、話題名のない文面にする', async () => {
+        const { notifEventRepo } = await runNormal({ withWebFacts: [] });
+
+        expect(core.buildNotificationMessage).toHaveBeenCalledWith(
+          expect.objectContaining({ knowledgeTopic: undefined }),
+          expect.any(Number)
+        );
+        expect(notifEventRepo.put).toHaveBeenCalledWith(
+          expect.objectContaining({ topicId: undefined })
+        );
+      });
+
+      it('未使用の Topic が WEB fact を持たなければ、使用済みのうち WEB fact を持つ care 上位を選ぶ', async () => {
+        const { notifEventRepo } = await runNormal({
+          withWebFacts: ['t2', 't3'],
+          usedTopicIds: ['t2', 't3'],
+        });
+
+        expect(notifEventRepo.put).toHaveBeenCalledWith(expect.objectContaining({ topicId: 't2' }));
+      });
+
+      it('WEB fact の読み取りに失敗した Topic は飛ばして次を見る', async () => {
+        const { notifEventRepo } = await runNormal({
+          withWebFacts: ['t1', 't2'],
+          failingTopicIds: ['t1'],
+        });
+
+        expect(notifEventRepo.put).toHaveBeenCalledWith(expect.objectContaining({ topicId: 't2' }));
+      });
     });
 
     it('クリティカル通知の content 選択はネタ抑制に影響されない', async () => {
