@@ -25,6 +25,7 @@ import {
   defaultUlidFactory,
 } from '@nagiyu/livetalk-core';
 import { acquireAllUsers } from '../usecases/acquire.usecase.js';
+import { getOpenAiApiKey } from '../lib/secrets.js';
 
 const SERVICE_ID = 'livetalk';
 
@@ -38,7 +39,7 @@ export const handler = createScheduledHandler<ScheduledEvent, HandlerResponse>(
   async (event) => {
     const docClient = getDynamoDBDocumentClient();
     const tableName = getTableName();
-    const apiKey = process.env.OPENAI_API_KEY ?? '';
+    const apiKey = await getOpenAiApiKey();
     // 区分を判定できないまま勉強すると原価の上限を守れないため、未設定は起動時に失敗させる
     const authUsersTableName = process.env.AUTH_USERS_TABLE_NAME;
     if (!authUsersTableName) {

@@ -36,7 +36,7 @@ export interface CreateDecisionClientOptions {
  *
  * API キー取得の優先順位：
  * 1. `options.openai.apiKey`（明示指定、テスト・ローカル用）
- * 2. `process.env.OPENAI_API_KEY`（deploy ワークフローが Secrets Manager から取得して注入する想定）
+ * 2. `process.env.OPENAI_API_KEY`（Web の ECS タスクが起動時に Secrets Manager から注入する。バッチは使わず、ハンドラが読んだ値を明示指定する）
  *
  * 抽象化レイヤーは将来別 Provider を足せる構造にしてあるが、Phase 2b 時点では
  * 実装は OpenAI のみ。Provider 切替が必要になったタイミングでここに分岐を追加する。

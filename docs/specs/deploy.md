@@ -4,7 +4,7 @@ sources:
   - infra/lib/cloudfront-stack.ts
   - infra/lib/github-actions-stack.ts
   - .github/workflows/deploy.yml
-sources_hash: 7a7e04522243b76ea9e622d0820a878f4f5296933891e03f9fc18a58ec9a5673
+sources_hash: 8e173dc6e5294bfb18ed8fcf4f370d045a9f4f9b3432ce1d6b926a22883e1cdb
 ---
 
 # LiveTalk のデプロイ先
@@ -49,13 +49,12 @@ DNS レコードは、環境によらず `NagiyuLiveTalkCloudFront{Env}` が自�
 |---|---|
 | CDK の bootstrap のロール (`cdk-hnb659fds-*`) の引き受け | `cdk diff` と `cdk deploy` |
 | `nagiyu-livetalk-ecr-{env}` と `nagiyu-livetalk-batch-ecr-{env}` への push (push の最後に確かめるマニフェストの読み取りを含む) と、ECR のログイン | イメージの push |
-| `/nagiyu/livetalk/{env}/openai/api-key` と `nagiyu-livetalk-vapid-{env}` の `secretsmanager:GetSecretValue` | バッチのスタックの `cdk diff` と `cdk deploy` に渡す context |
 | 共有クラスター `nagiyu-shared-cluster-{env}` の中の、`nagiyu-livetalk-service-{env}` の `ecs:UpdateService` と `ecs:DescribeServices` | ECS のサービスの再デプロイと、安定の待ち |
 | `/nagiyu/livetalk/{env}/alb/dns-name` と `/nagiyu/livetalk/{env}/cloudfront/custom-domain` の `ssm:GetParameter` | ヘルスチェックの宛先と、要約に出すドメイン |
 | `NagiyuLiveTalk*` のスタックの `cloudformation:DescribeStacks` | スタックの出力の読み取り |
 | public ECR のログイン | イメージのビルド (ベースイメージの pull) |
 
-土台の資材に触れるのは、共有クラスターの中の、自分の ECS のサービスの操作だけである。auth のシークレットは読まない。
+土台の資材に触れるのは、共有クラスターの中の、自分の ECS のサービスの操作だけである。シークレットの値は、auth のものも LiveTalk のものも読まない。
 
 ロールができるまで CI は AWS に入れないため、スタックを最初に作るときは、合成したテンプレートを人が CloudFormation の画面から上げる。
 
@@ -115,17 +114,17 @@ flowchart TD
 
 | ジョブ | 内容 |
 |---|---|
-| `diff` | dev ではロックを取る。ロックを取れなかったとき、PR を引けなかったとき、`hold-only` のときは、ここで終わる。そのあと、シークレットを取り出し、全スタックの `cdk diff` をログに残す。手動実行で `diff` を選んだときは、ここで終わる |
+| `diff` | dev ではロックを取る。ロックを取れなかったとき、PR を引けなかったとき、`hold-only` のときは、ここで終わる。そのあと、全スタックの `cdk diff` をログに残す。手動実行で `diff` を選んだときは、ここで終わる |
 | `infrastructure-ecr` | ロール・ECR 2 つ・Secrets のスタックをデプロイする。ロールに足した権限が、同じ実行の後続のジョブから効くよう、ロールのスタックを先に置く |
 | `build` | ECR のスタックの出力からリポジトリを取り出し、Web のイメージをビルドして push する |
 | `build-batch` | 同じく、バッチのイメージをビルドして push する (`build` と並行) |
 | `infrastructure-app` | DynamoDB・ALB・Service・Alarms をデプロイし、ECS のサービスを強制的に再デプロイして安定するまで待つ。そのあと、カスタムドメインの `/api/health` が 200 を返すまで確かめる。ALB は CloudFront からの入りしか受けないので、CloudFront を更新する前の、今の CloudFront を通す。CloudFront のオリジンは ALB の DNS 名で、ALB を作り直さない限り変わらない |
-| `infrastructure-batch` | シークレットを取り出し、Batch をデプロイする (`build-batch` の後) |
+| `infrastructure-batch` | Batch をデプロイする (`build-batch` の後) |
 | `infrastructure-cloudfront` | `infrastructure-app` の後に CloudFront をデプロイする。デプロイの後のヘルスチェックはしない |
 | `summary` | 結果を要約に出す。デプロイの途中で落ちても出す |
 | `record-current` | dev だけ。Web とバッチのデプロイが通ったら、載せたブランチとコミットを `livetalk/current` に書く |
 
-シークレットは、OpenAI の API キーを `--context openAiApiKey` に、VAPID キーの公開鍵と秘密鍵を `--context vapidPublicKey` と `vapidPrivateKey` に渡す ([シークレット](./resource/secrets.md))。
+シークレットの値は、デプロイでは読まず、CDK の context でも渡さない。Web とバッチが、それぞれ Secrets Manager から取り出す ([シークレット](./resource/secrets.md))。
 
 ## 理由
 

@@ -1,5 +1,5 @@
 import { logger, toErrorMessage } from '@nagiyu/common';
-import { sendWebPushNotifications, getVapidConfig } from '@nagiyu/common/push';
+import { sendWebPushNotifications, type VapidConfig } from '@nagiyu/common/push';
 import {
   DEFAULT_CHARACTER_ID,
   buildCriticalNotificationMessage,
@@ -51,6 +51,7 @@ export interface NotifyAllUsersParams {
   notifEventRepo: NotificationEventRepository;
   freshnessCheckRequestRepo: FreshnessCheckRequestRepository;
   llmClient: ILLMClient;
+  vapidConfig: VapidConfig;
   ulidFactory?: UlidFactory;
   now?: () => Date;
 }
@@ -80,6 +81,7 @@ export async function notifyAllUsers(params: NotifyAllUsersParams): Promise<Noti
     notifEventRepo,
     freshnessCheckRequestRepo,
     llmClient,
+    vapidConfig,
     ulidFactory = defaultUlidFactory,
     now = () => new Date(),
   } = params;
@@ -93,8 +95,6 @@ export async function notifyAllUsers(params: NotifyAllUsersParams): Promise<Noti
     failedUsers: 0,
     failedUserIds: [],
   };
-
-  const vapidConfig = getVapidConfig();
 
   for (const userId of userIds) {
     try {
@@ -149,7 +149,7 @@ interface ProcessUserParams {
   freshnessCheckRequestRepo: FreshnessCheckRequestRepository;
   llmClient: ILLMClient;
   ulidFactory: UlidFactory;
-  vapidConfig: ReturnType<typeof getVapidConfig>;
+  vapidConfig: VapidConfig;
   now: () => Date;
 }
 

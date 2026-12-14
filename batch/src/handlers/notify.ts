@@ -1,4 +1,5 @@
 import { logger } from '@nagiyu/common';
+import { getVapidConfig } from '@nagiyu/common/push';
 import {
   createScheduledHandler,
   getDynamoDBDocumentClient,
@@ -18,6 +19,7 @@ import {
   defaultUlidFactory,
 } from '@nagiyu/livetalk-core';
 import { notifyAllUsers } from '../usecases/notify.usecase.js';
+import { getOpenAiApiKey, getVapidKeys } from '../lib/secrets.js';
 
 const SERVICE_ID = 'livetalk';
 
@@ -26,7 +28,8 @@ export const handler = createScheduledHandler<ScheduledEvent, HandlerResponse>(
   async (event) => {
     const docClient = getDynamoDBDocumentClient();
     const tableName = getTableName();
-    const apiKey = process.env.OPENAI_API_KEY ?? '';
+    const apiKey = await getOpenAiApiKey();
+    const { publicKey, privateKey } = await getVapidKeys();
 
     const profileRepo = createProfileRepository(docClient, tableName);
     const lifecycleRepo = createLifecycleRepository(docClient, tableName);
@@ -46,6 +49,8 @@ export const handler = createScheduledHandler<ScheduledEvent, HandlerResponse>(
       notifEventRepo,
       freshnessCheckRequestRepo,
       llmClient,
+      // 鍵は Secrets Manager から読むが、subject は共通ライブラリを正本にするためそちらから取る
+      vapidConfig: { publicKey, privateKey, subject: getVapidConfig().subject },
       ulidFactory: defaultUlidFactory,
     });
 

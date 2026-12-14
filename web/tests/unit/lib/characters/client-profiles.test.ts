@@ -14,6 +14,7 @@ import {
   getRegisteredProfileIds,
   hasCharacterProfile,
   canUseCharacter,
+  canLiveCall,
   getAvailableProfileIds,
   AGEHA_LIVE_CHARACTER_ID,
 } from '@/lib/characters/client-profiles';
@@ -365,6 +366,19 @@ describe('管理者だけのキャラクター (ageha-live)', () => {
   it('アゲハ・ひよりは adminOnly ではない', () => {
     expect(getCharacterClientProfile('ageha').adminOnly).toBeUndefined();
     expect(getCharacterClientProfile('hiyori').adminOnly).toBeUndefined();
+  });
+
+  describe('canLiveCall', () => {
+    it('通話できるキャラ (ageha-live) だけ true', () => {
+      expect(canLiveCall(AGEHA_LIVE_CHARACTER_ID)).toBe(true);
+      expect(canLiveCall('hiyori')).toBe(false);
+      expect(canLiveCall('ageha')).toBe(false);
+    });
+
+    it('未登録の id は false', () => {
+      expect(canLiveCall('unknown')).toBe(false);
+      expect(canLiveCall('toString')).toBe(false);
+    });
   });
 
   describe('canUseCharacter', () => {

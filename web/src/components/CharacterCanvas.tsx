@@ -28,6 +28,10 @@ export interface CharacterCanvasProps {
    * 再生に使う AudioContext。親側で user gesture 中に resume 済みである前提。
    */
   audioContext?: AudioContext | null;
+  /**
+   * 通話で受けている音声。口パクの音量に使う。今は sprite のキャラだけが使う（通話できるキャラは sprite）。
+   */
+  mediaStream?: MediaStream | null;
   /** 「考え中 / 話している / 待機中」の状態テキスト */
   statusText?: string;
   /**

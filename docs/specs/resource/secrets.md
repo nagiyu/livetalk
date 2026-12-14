@@ -5,12 +5,13 @@ sources:
   - infra/lib/batch-stack.ts
   - infra/bin/app.ts
   - .github/workflows/deploy.yml
-sources_hash: ae030f1160456d0d55acdd4d8e6c43de25b29e1b5830b0d1c80d8d9a4dde3af6
+  - batch/src/lib/secrets.ts
+sources_hash: e7b8424be84652f4bdc33196c052484b62bef9a21a47a1b5d5e20205274545e0
 ---
 
 # シークレット
 
-OpenAI の API キーと、Web Push の VAPID 鍵を持つ Secrets Manager のシークレット。値は、Web ではタスクの起動のときに ECS が取り出して環境変数に入れ、バッチではデプロイのときにワークフローが読んで Lambda の環境変数に入れる。
+OpenAI の API キーと、Web Push の VAPID 鍵を持つ Secrets Manager のシークレット。値は、Web ではタスクの起動のときに ECS が取り出して環境変数に入れ、バッチでは実行のたびに Lambda が Secrets Manager から読む。
 
 ## リソース
 
@@ -35,58 +36,27 @@ OpenAI の API キーと、Web Push の VAPID 鍵を持つ Secrets Manager の�
 
 ## 環境変数
 
-値を読む主体と、反映のされ方は、Web とバッチで違う。
+値を読む主体と、反映のされ方は、Web とバッチで違う。どちらも、値は CloudFormation のテンプレートにも、タスク定義や Lambda の設定にも残らない。
 
 | 読み手 | 読み方 | 環境変数 |
 |---|---|---|
 | Web (ECS のタスク) | コンテナの `secrets` (`valueFrom`)。タスクの起動のときに、タスク実行ロールが取り出す。タスク定義には ARN の参照だけが残る | `AUTH_SECRET`、`OPENAI_API_KEY`、`VAPID_PUBLIC_KEY`、`VAPID_PRIVATE_KEY` ([Web の実行環境](./web-runtime.md)) |
-| バッチ (Lambda) | デプロイのワークフロー (`.github/workflows/deploy.yml`) が Secrets Manager から読み、CDK の context で渡す。実行中の Lambda は Secrets Manager を読まない | `OPENAI_API_KEY` (通知・集約・取得)、`VAPID_PUBLIC_KEY`、`VAPID_PRIVATE_KEY` (通知) ([バッチの実行環境](./batch-runtime.md)) |
+| バッチ (Lambda) | 実行のたびに、実行ロールが Secrets Manager の `GetSecretValue` で読む。Lambda の環境変数には、シークレットの名前だけを入れる | `OPENAI_API_KEY_SECRET_NAME` (通知・集約・取得)、`VAPID_SECRET_NAME` (通知) ([バッチの実行環境](./batch-runtime.md)) |
 
-バッチへ渡す値の対応。
-
-| シークレットの値 | CDK の context | 環境変数 |
-|---|---|---|
-| OpenAI API キー | `openAiApiKey` | `OPENAI_API_KEY` |
-| VAPID の `publicKey` | `vapidPublicKey` | `VAPID_PUBLIC_KEY` |
-| VAPID の `privateKey` | `vapidPrivateKey` | `VAPID_PRIVATE_KEY` |
-
-- context が渡されないときは、仮の値 (`PLACEHOLDER_OPENAI_API_KEY`、`PLACEHOLDER_VAPID_PUBLIC_KEY`、`PLACEHOLDER_VAPID_PRIVATE_KEY`) が入る
-- Web の `AUTH_SECRET`、OpenAI API キー、VAPID は、デプロイの `infrastructure-app` ジョブの context では渡さない
+- デプロイのワークフローは、シークレットの値を読まず、CDK の context でも渡さない ([デプロイ先](../deploy.md))
 - 値を変えたとき
     - Web: 動いているタスクには届かない。新しいタスクを起動すると反映される ([値を入れる・変える](#値を入れる変える))
-    - バッチ: LiveTalk を再デプロイしないと、動いている Lambda に届かない
+    - バッチ: 次の実行から反映される。読んだ値を実行をまたいで持たないため、再デプロイは要らない
 
 ## 理由
 
-- シークレットは、`NagiyuLiveTalkSecrets{Env}` で、仮の値で作り、実際の値は人が上書きする。Web の ECS のスタックは、シークレットを名前で取り込むだけで、作らない。作ると、人が入れた値を上書きしてしまう
+- シークレットは、`NagiyuLiveTalkSecrets{Env}` で、仮の値で作り、実際の値は人が上書きする。Web の ECS のスタックとバッチのスタックは、シークレットを名前で取り込むだけで、作らない。作ると、人が入れた値を上書きしてしまう
 - Web がシークレットを `secrets` で受けるのは、`environment` に平文を入れると、CloudFormation のテンプレートとタスク定義に値が残るため ([Web の実行環境](./web-runtime.md)の「理由」)
+- バッチが実行のときに読むのは、Lambda の環境変数には ECS の `secrets` のように Secrets Manager を参照する仕組みが無く、値を入れると CloudFormation のテンプレートと Lambda の設定に平文で残るため ([バッチの実行環境](./batch-runtime.md)の「理由」)
 
 ## 手順
 
 AWS CLI は、環境ごとに `--profile nagiyu-dev` か `--profile nagiyu-prod` を付ける。
-
-### LiveTalk を再デプロイする
-
-バッチへ値を反映するために、`.github/workflows/deploy.yml` を手動実行する。入力は `environment` (`dev` か `prod`) と `mode` (`deploy`)。dev では、ロックの持ち主にする PR 番号 (`pr-number`) も渡す ([デプロイ先](../deploy.md)の「dev のロック」)。手動実行は、`--ref` で指したブランチのコードをそのままデプロイするので、ブランチを必ず指定する。
-
-| 環境 | `--ref` | 理由 |
-|---|---|---|
-| prod | `master` | 既定の `develop` から流すと、`develop` のまだリリースしていない資材が本番に出るため |
-| dev | 今 dev に載っている資材のブランチ (調べ方は下) | ほかのブランチを指すと、そのブランチのロックで止まるか、載っている版を上書きするため |
-
-```bash
-gh workflow run deploy.yml --ref master -f environment=prod -f mode=deploy
-gh workflow run deploy.yml --ref <dev に載っているブランチ> -f environment=dev -f mode=deploy -f pr-number=<PR 番号>
-```
-
-dev に載っているブランチは、ロックのバケットの `livetalk/current` にある。PR 番号は、そのブランチに入った PR の番号で、そのブランチのロックが残っていれば、その持ち主にそろえる。渡した PR のロックが新しく置かれたときは、確かめ終えたら消す。
-
-```bash
-aws s3 cp s3://nagiyu-dev-lock/livetalk/current - --profile nagiyu-dev
-aws s3 ls s3://nagiyu-dev-lock/livetalk/ --recursive --profile nagiyu-dev
-```
-
-このワークフローは、デプロイのたびに ECS のサービスも強制的に再デプロイする ([デプロイ先](../deploy.md))。そのため、再デプロイは Web とバッチの両方に値を届ける。
 
 ### 値を入れる・変える
 
@@ -114,8 +84,8 @@ aws s3 ls s3://nagiyu-dev-lock/livetalk/ --recursive --profile nagiyu-dev
 
     | 読み手 | 反映の方法 |
     |---|---|
-    | Web | LiveTalk を再デプロイする ([LiveTalk を再デプロイする](#livetalk-を再デプロイする))。バッチを変えずに Web だけ反映するときは、ECS のサービスを強制的に再デプロイする |
-    | バッチ | LiveTalk を再デプロイする ([LiveTalk を再デプロイする](#livetalk-を再デプロイする)) |
+    | Web | ECS のサービスを強制的に再デプロイする (下のコマンド)。LiveTalk のデプロイ ([デプロイ先](../deploy.md)) も、ECS のサービスを強制的に再デプロイするので、値を届ける |
+    | バッチ | 何もしない。次の実行から新しい値を読む |
 
     ```bash
     aws ecs update-service \

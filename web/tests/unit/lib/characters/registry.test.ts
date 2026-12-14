@@ -15,6 +15,8 @@ import {
   DEFAULT_CLIENT_CHARACTER_ID,
   getCharacterDisplay,
   hasCharacterProfile,
+  canLiveCall,
+  getRegisteredProfileIds,
 } from '@/lib/characters/client-profiles';
 import { DEFAULT_CHARACTER_ID, agehaLive } from '@nagiyu/livetalk-core';
 
@@ -202,5 +204,13 @@ describe('getLiveCallCharacter', () => {
   it('通話の設定を持たないキャラ・未登録の id は null', () => {
     expect(getLiveCallCharacter(['livetalk-admin'], 'ageha')).toBeNull();
     expect(getLiveCallCharacter(['livetalk-admin'], 'nobody')).toBeNull();
+  });
+});
+
+describe('通話できる印の一致', () => {
+  it('クライアントのプロファイルの通話の印は、core の定義の liveCall と、全キャラで一致する', () => {
+    for (const id of getRegisteredProfileIds()) {
+      expect(canLiveCall(id)).toBe(Boolean(getCharacterDefinition(id).liveCall));
+    }
   });
 });

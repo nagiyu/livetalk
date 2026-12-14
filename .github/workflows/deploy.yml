@@ -189,16 +189,6 @@ jobs:
             echo "proceed=true" >> "$GITHUB_OUTPUT"
           fi
 
-      # バッチの Lambda は、シークレットの値を環境変数に持つ。デプロイと同じ値を渡さないと、差分に仮の値が出る
-      - name: Fetch secrets from Secrets Manager
-        if: steps.lock-gate.outputs.proceed == 'true'
-        uses: aws-actions/aws-secretsmanager-get-secrets@v2
-        with:
-          secret-ids: |
-            OPENAI_API_KEY,/nagiyu/livetalk/${{ env.ENVIRONMENT }}/openai/api-key
-            VAPID,nagiyu-livetalk-vapid-${{ env.ENVIRONMENT }}
-          parse-json-secrets: true
-
       # cdk diff は、スタックを指定しなければ全部のスタックを比べる
       - name: Diff all stacks
         if: steps.lock-gate.outputs.proceed == 'true'
@@ -207,10 +197,7 @@ jobs:
           APP_VERSION: ${{ steps.get-version.outputs.web }}
         run: |
           npm run cdk -- diff \
-            --context env="$ENVIRONMENT" \
-            --context openAiApiKey="$OPENAI_API_KEY" \
-            --context vapidPublicKey="$VAPID_PUBLICKEY" \
-            --context vapidPrivateKey="$VAPID_PRIVATEKEY"
+            --context env="$ENVIRONMENT"
 
   infrastructure-ecr:
     needs: diff
@@ -438,15 +425,6 @@ jobs:
           role-to-assume: ${{ vars.AWS_ROLE_ARN }}
           aws-region: ${{ env.AWS_REGION }}
 
-      # バッチの Lambda は、Secrets Manager を読まず、デプロイで渡した値を環境変数に持つ
-      - name: Fetch secrets from Secrets Manager
-        uses: aws-actions/aws-secretsmanager-get-secrets@v2
-        with:
-          secret-ids: |
-            OPENAI_API_KEY,/nagiyu/livetalk/${{ env.ENVIRONMENT }}/openai/api-key
-            VAPID,nagiyu-livetalk-vapid-${{ env.ENVIRONMENT }}
-          parse-json-secrets: true
-
       # Lambda は build-batch で push した IMAGE_TAG のイメージを指すので、イメージより先には更新しない
       - name: Deploy batch stack
         working-directory: infra
@@ -454,9 +432,6 @@ jobs:
           npm run cdk -- deploy \
             "${STACK_PREFIX}Batch${STACK_SUFFIX}" \
             --context env="$ENVIRONMENT" \
-            --context openAiApiKey="$OPENAI_API_KEY" \
-            --context vapidPublicKey="$VAPID_PUBLICKEY" \
-            --context vapidPrivateKey="$VAPID_PRIVATEKEY" \
             --require-approval never
 
   infrastructure-cloudfront:
