@@ -5,9 +5,11 @@ import * as events from 'aws-cdk-lib/aws-events';
 import * as targets from 'aws-cdk-lib/aws-events-targets';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import * as lambda from 'aws-cdk-lib/aws-lambda';
+import * as secretsmanager from 'aws-cdk-lib/aws-secretsmanager';
 import * as sqs from 'aws-cdk-lib/aws-sqs';
 import { Construct } from 'constructs';
 import {
+  SECRET_NAMES,
   createEcrImageFunction,
   getDynamoDBTableArn,
   getDynamoDBTableName,
@@ -17,9 +19,6 @@ import type { Environment } from '@nagiyu/infra-common';
 
 export interface LiveTalkBatchStackProps extends cdk.StackProps {
   environment: Environment;
-  openAiApiKey: string;
-  vapidPublicKey: string;
-  vapidPrivateKey: string;
 }
 
 /**
@@ -40,7 +39,7 @@ export class LiveTalkBatchStack extends cdk.Stack {
   constructor(scope: Construct, id: string, props: LiveTalkBatchStackProps) {
     super(scope, id, props);
 
-    const { environment, openAiApiKey, vapidPublicKey, vapidPrivateKey } = props;
+    const { environment } = props;
 
     // ECR リポジトリの参照
     // リポジトリ名は命名規則から決定論的に導出する（SSM もクロススタック参照も
@@ -68,6 +67,24 @@ export class LiveTalkBatchStack extends cdk.Stack {
       globalIndexes: ['GSI1', 'GSI3'],
     });
 
+    // OpenAI の API キーと VAPID の鍵は、テンプレートと Lambda の環境変数に値を持たせないよう、
+    // Lambda にはシークレット名だけを渡し、実行時に Secrets Manager から読ませる。
+    // シークレット自体は別スタック (secrets-stack.ts) で作成済みのため、インポートするのみで
+    // 新規に Secret は作らない (作ると既存の値を上書きしてしまう)。
+    const openAiApiKeySecretName = SECRET_NAMES.LIVETALK_OPENAI_API_KEY(environment);
+    const openAiApiKeySecret = secretsmanager.Secret.fromSecretNameV2(
+      this,
+      'OpenAiApiKeySecret',
+      openAiApiKeySecretName
+    );
+    // VAPID は 1 つのシークレットに JSON (publicKey / privateKey) で両方を持つ
+    const vapidSecretName = SECRET_NAMES.LIVETALK_VAPID(environment);
+    const vapidSecret = secretsmanager.Secret.fromSecretNameV2(
+      this,
+      'VapidSecret',
+      vapidSecretName
+    );
+
     // ---- ユーザー活動時間学習バッチ（Phase 4c / Issue #3329）----
 
     // 学習バッチ専用 DLQ（他バッチと障害切り分けのため独立）
@@ -76,7 +93,7 @@ export class LiveTalkBatchStack extends cdk.Stack {
       retentionPeriod: cdk.Duration.days(7),
     });
 
-    // 学習バッチ専用 IAM Role（OpenAI 権限不要、DynamoDB read/write のみ）
+    // 学習バッチ専用 IAM Role（シークレットは読まず、DynamoDB read/write のみ）
     const learnActivityRole = new iam.Role(this, 'LearnActivityExecutionRole', {
       roleName: `nagiyu-livetalk-learn-activity-role-${environment}`,
       assumedBy: new iam.ServicePrincipal('lambda.amazonaws.com'),
@@ -135,7 +152,7 @@ export class LiveTalkBatchStack extends cdk.Stack {
       retentionPeriod: cdk.Duration.days(7),
     });
 
-    // 通知バッチ専用 IAM Role（OpenAI + VAPID が必要）
+    // 通知バッチ専用 IAM Role（OpenAI の API キーと VAPID の鍵のシークレットを読む）
     const notifyRole = new iam.Role(this, 'NotifyExecutionRole', {
       roleName: `nagiyu-livetalk-notify-role-${environment}`,
       assumedBy: new iam.ServicePrincipal('lambda.amazonaws.com'),
@@ -145,6 +162,8 @@ export class LiveTalkBatchStack extends cdk.Stack {
     });
     dynamoTable.grantReadWriteData(notifyRole);
     notifyDlq.grantSendMessages(notifyRole);
+    openAiApiKeySecret.grantRead(notifyRole);
+    vapidSecret.grantRead(notifyRole);
 
     // 通知バッチ Lambda
     const notifyFunction = createEcrImageFunction(this, 'NotifyFunction', {
@@ -160,9 +179,8 @@ export class LiveTalkBatchStack extends cdk.Stack {
         NODE_ENV: environment,
         LIVETALK_ENV: environment,
         DYNAMODB_TABLE_NAME: dynamoTableName,
-        OPENAI_API_KEY: openAiApiKey,
-        VAPID_PUBLIC_KEY: vapidPublicKey,
-        VAPID_PRIVATE_KEY: vapidPrivateKey,
+        OPENAI_API_KEY_SECRET_NAME: openAiApiKeySecretName,
+        VAPID_SECRET_NAME: vapidSecretName,
         TZ: 'Asia/Tokyo',
       },
       deadLetterQueue: notifyDlq,
@@ -200,7 +218,7 @@ export class LiveTalkBatchStack extends cdk.Stack {
       retentionPeriod: cdk.Duration.days(7),
     });
 
-    // 集約バッチ専用 IAM Role（OpenAI 権限が必要。GSI3 Query は dynamoTable の
+    // 集約バッチ専用 IAM Role（OpenAI の API キーのシークレットを読む。GSI3 Query は dynamoTable の
     // globalIndexes 宣言（本ファイル冒頭）に含めているため、ここでは grantReadWriteData だけでよい）
     const consolidateRole = new iam.Role(this, 'ConsolidateExecutionRole', {
       roleName: `nagiyu-livetalk-consolidate-role-${environment}`,
@@ -211,6 +229,7 @@ export class LiveTalkBatchStack extends cdk.Stack {
     });
     dynamoTable.grantReadWriteData(consolidateRole);
     consolidateDlq.grantSendMessages(consolidateRole);
+    openAiApiKeySecret.grantRead(consolidateRole);
 
     // 集約バッチ Lambda
     const consolidateFunction = createEcrImageFunction(this, 'ConsolidateFunction', {
@@ -226,7 +245,7 @@ export class LiveTalkBatchStack extends cdk.Stack {
         NODE_ENV: environment,
         LIVETALK_ENV: environment,
         DYNAMODB_TABLE_NAME: dynamoTableName,
-        OPENAI_API_KEY: openAiApiKey,
+        OPENAI_API_KEY_SECRET_NAME: openAiApiKeySecretName,
         TZ: 'Asia/Tokyo',
       },
       deadLetterQueue: consolidateDlq,
@@ -267,7 +286,7 @@ export class LiveTalkBatchStack extends cdk.Stack {
       retentionPeriod: cdk.Duration.days(7),
     });
 
-    // acquire バッチ専用 IAM Role（OpenAI 権限が必要。GSI3 Query は dynamoTable の
+    // acquire バッチ専用 IAM Role（OpenAI の API キーのシークレットを読む。GSI3 Query は dynamoTable の
     // globalIndexes 宣言（本ファイル冒頭）に含めているため、ここでは grantReadWriteData だけでよい）
     const acquireRole = new iam.Role(this, 'AcquireExecutionRole', {
       roleName: `nagiyu-livetalk-acquire-role-${environment}`,
@@ -278,6 +297,7 @@ export class LiveTalkBatchStack extends cdk.Stack {
     });
     dynamoTable.grantReadWriteData(acquireRole);
     acquireDlq.grantSendMessages(acquireRole);
+    openAiApiKeySecret.grantRead(acquireRole);
 
     // 勉強の回数を利用者の区分 (運営者・スタンダード・無料) で変えるため、auth のユーザーの
     // ロールの出どころだけを読む。読み取り (GetItem) 以外は許さない
@@ -309,7 +329,7 @@ export class LiveTalkBatchStack extends cdk.Stack {
         LIVETALK_ENV: environment,
         DYNAMODB_TABLE_NAME: dynamoTableName,
         AUTH_USERS_TABLE_NAME: authUsersTableName,
-        OPENAI_API_KEY: openAiApiKey,
+        OPENAI_API_KEY_SECRET_NAME: openAiApiKeySecretName,
         TZ: 'Asia/Tokyo',
       },
       deadLetterQueue: acquireDlq,

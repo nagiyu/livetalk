@@ -205,6 +205,11 @@ function makeParams(overrides = {}) {
     notifEventRepo: makeNotifEventRepo() as never,
     freshnessCheckRequestRepo: makeFreshnessRepo() as never,
     llmClient: makeLlmClient() as never,
+    vapidConfig: {
+      subject: 'mailto:test@example.com',
+      publicKey: 'pub',
+      privateKey: 'priv',
+    } satisfies VapidConfig,
     ...overrides,
   };
 }

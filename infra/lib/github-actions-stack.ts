@@ -3,7 +3,6 @@ import * as iam from 'aws-cdk-lib/aws-iam';
 import { Construct } from 'constructs';
 import {
   GitHubActionsRoles,
-  SECRET_NAMES,
   SSM_PARAMETERS,
   createCdkBootstrapAssumeRoleStatement,
   getEcrRepositoryArn,
@@ -71,18 +70,6 @@ export class GitHubActionsStack extends cdk.Stack {
               cdk.Aws.ACCOUNT_ID,
               getEcrRepositoryName(name, environment)
             )
-          ),
-        }),
-        // デプロイは、OpenAI の API キーと VAPID キーを読んで、バッチのスタックの CDK の context に渡す
-        new iam.PolicyStatement({
-          actions: ['secretsmanager:GetSecretValue'],
-          // シークレットの ARN は、名前の後ろに - と 6 文字の乱数が付く
-          resources: [
-            SECRET_NAMES.LIVETALK_OPENAI_API_KEY(environment),
-            SECRET_NAMES.LIVETALK_VAPID(environment),
-          ].map(
-            (name) =>
-              `arn:${cdk.Aws.PARTITION}:secretsmanager:${cdk.Aws.REGION}:${cdk.Aws.ACCOUNT_ID}:secret:${name}-??????`
           ),
         }),
         // 新しいイメージを ECS のサービスに載せるため、共通のクラスターの中の、このサービスだけを再デプロイし、安定を待つ

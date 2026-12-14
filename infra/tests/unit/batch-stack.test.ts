@@ -27,13 +27,34 @@ const synth = (
   const app = new cdk.App();
   const stack = new LiveTalkBatchStack(app, `TestLiveTalkBatch${environment}`, {
     environment,
-    openAiApiKey: 'PLACEHOLDER_KEY',
-    vapidPublicKey: 'PLACEHOLDER_VAPID_PUB',
-    vapidPrivateKey: 'PLACEHOLDER_VAPID_PRIV',
     env: STACK_ENV,
     ...overrides,
   });
   return { template: Template.fromStack(stack), stack };
+};
+
+const getFunctionVariables = (template: Template, nameFragment: string) => {
+  const functions = template.findResources('AWS::Lambda::Function', {
+    Properties: { FunctionName: Match.stringLikeRegexp(nameFragment) },
+  });
+  return Object.values(functions)[0].Properties.Environment.Variables as Record<string, unknown>;
+};
+
+/** ロールに付いたポリシーのうち、Secrets Manager を読む文の Resource を集める */
+const getSecretReadResources = (template: Template, roleNameFragment: string): string[] => {
+  const roles = template.findResources('AWS::IAM::Role', {
+    Properties: { RoleName: Match.stringLikeRegexp(roleNameFragment) },
+  });
+  const roleLogicalId = Object.keys(roles)[0];
+  const policies = template.findResources('AWS::IAM::Policy', {
+    Properties: { Roles: Match.arrayWith([Match.objectLike({ Ref: roleLogicalId })]) },
+  });
+  return Object.values(policies)
+    .flatMap((policy) => policy.Properties.PolicyDocument.Statement)
+    .filter((statement) =>
+      JSON.stringify(statement.Action).includes('secretsmanager:GetSecretValue')
+    )
+    .map((statement) => JSON.stringify(statement.Resource));
 };
 
 describe('LiveTalkBatchStack', () => {
@@ -58,17 +79,6 @@ describe('LiveTalkBatchStack', () => {
     });
   });
 
-  it('Lambda 環境変数に OPENAI_API_KEY が含まれる', () => {
-    const { template } = synth();
-    template.hasResourceProperties('AWS::Lambda::Function', {
-      Environment: {
-        Variables: Match.objectLike({
-          OPENAI_API_KEY: 'PLACEHOLDER_KEY',
-        }),
-      },
-    });
-  });
-
   it('学習バッチ Lambda 環境変数に TZ=Asia/Tokyo が含まれる', () => {
     const { template } = synth();
     template.hasResourceProperties('AWS::Lambda::Function', {
@@ -81,17 +91,11 @@ describe('LiveTalkBatchStack', () => {
     });
   });
 
-  it('学習バッチ Lambda には OPENAI_API_KEY を含めない', () => {
-    const { stack } = synth();
-    const template = Template.fromStack(stack);
-    const functions = template.findResources('AWS::Lambda::Function', {
-      Properties: {
-        FunctionName: Match.stringLikeRegexp('livetalk-batch-learn-user-activity'),
-      },
-    });
-    const learnFn = Object.values(functions)[0];
-    const vars = learnFn.Properties.Environment.Variables;
-    expect(vars.OPENAI_API_KEY).toBeUndefined();
+  it('学習バッチ Lambda にはシークレット名を渡さない', () => {
+    const { template } = synth();
+    const vars = getFunctionVariables(template, 'livetalk-batch-learn-user-activity');
+    expect(vars.OPENAI_API_KEY_SECRET_NAME).toBeUndefined();
+    expect(vars.VAPID_SECRET_NAME).toBeUndefined();
   });
 
   it('EventBridge ルールを 4 つ作成する（週次学習 + 毎時通知 + 毎時集約 + 毎時acquire）', () => {
@@ -136,14 +140,14 @@ describe('LiveTalkBatchStack', () => {
     });
   });
 
-  it('通知バッチ Lambda 環境変数に VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY が含まれる', () => {
+  it('通知バッチ Lambda 環境変数に 2 つのシークレット名が入る', () => {
     const { template } = synth();
     template.hasResourceProperties('AWS::Lambda::Function', {
       FunctionName: Match.stringLikeRegexp('livetalk-batch-notify'),
       Environment: {
         Variables: Match.objectLike({
-          VAPID_PUBLIC_KEY: 'PLACEHOLDER_VAPID_PUB',
-          VAPID_PRIVATE_KEY: 'PLACEHOLDER_VAPID_PRIV',
+          OPENAI_API_KEY_SECRET_NAME: '/nagiyu/livetalk/dev/openai/api-key',
+          VAPID_SECRET_NAME: 'nagiyu-livetalk-vapid-dev',
         }),
       },
     });
@@ -168,17 +172,14 @@ describe('LiveTalkBatchStack', () => {
     });
   });
 
-  it('集約バッチ Lambda 環境変数に TZ=Asia/Tokyo と OPENAI_API_KEY が含まれる', () => {
+  it('集約バッチ Lambda 環境変数に TZ=Asia/Tokyo と OpenAI のシークレット名が入り、VAPID は入らない', () => {
     const { template } = synth();
-    template.hasResourceProperties('AWS::Lambda::Function', {
-      FunctionName: Match.stringLikeRegexp('livetalk-batch-consolidate'),
-      Environment: {
-        Variables: Match.objectLike({
-          TZ: 'Asia/Tokyo',
-          OPENAI_API_KEY: 'PLACEHOLDER_KEY',
-        }),
-      },
+    const vars = getFunctionVariables(template, 'livetalk-batch-consolidate');
+    expect(vars).toMatchObject({
+      TZ: 'Asia/Tokyo',
+      OPENAI_API_KEY_SECRET_NAME: '/nagiyu/livetalk/dev/openai/api-key',
     });
+    expect(vars.VAPID_SECRET_NAME).toBeUndefined();
   });
 
   it('集約バッチの EventBridge スケジュールは毎時 15 分（cron(15 * * * ? *)）', () => {
@@ -250,17 +251,14 @@ describe('LiveTalkBatchStack', () => {
     });
   });
 
-  it('acquire バッチ Lambda 環境変数に TZ=Asia/Tokyo と OPENAI_API_KEY が含まれる', () => {
+  it('acquire バッチ Lambda 環境変数に TZ=Asia/Tokyo と OpenAI のシークレット名が入り、VAPID は入らない', () => {
     const { template } = synth();
-    template.hasResourceProperties('AWS::Lambda::Function', {
-      FunctionName: Match.stringLikeRegexp('livetalk-batch-acquire'),
-      Environment: {
-        Variables: Match.objectLike({
-          TZ: 'Asia/Tokyo',
-          OPENAI_API_KEY: 'PLACEHOLDER_KEY',
-        }),
-      },
+    const vars = getFunctionVariables(template, 'livetalk-batch-acquire');
+    expect(vars).toMatchObject({
+      TZ: 'Asia/Tokyo',
+      OPENAI_API_KEY_SECRET_NAME: '/nagiyu/livetalk/dev/openai/api-key',
     });
+    expect(vars.VAPID_SECRET_NAME).toBeUndefined();
   });
 
   it('acquire バッチの EventBridge スケジュールは毎時 45 分（cron(45 * * * ? *)）', () => {
@@ -338,6 +336,41 @@ describe('LiveTalkBatchStack', () => {
         Resource: 'arn:aws:dynamodb:us-east-1:000000000000:table/nagiyu-auth-users-dev',
       },
     ]);
+  });
+
+  it('テンプレートに鍵の平文や仮の値、鍵の環境変数が残らない', () => {
+    const { template } = synth();
+    const json = JSON.stringify(template.toJSON());
+    expect(json).not.toContain('PLACEHOLDER');
+    expect(json).not.toMatch(/"(OPENAI_API_KEY|VAPID_PUBLIC_KEY|VAPID_PRIVATE_KEY)"/);
+  });
+
+  it('新しい Secret は作らない', () => {
+    const { template } = synth();
+    template.resourceCountIs('AWS::SecretsManager::Secret', 0);
+  });
+
+  it('notify ロールは OpenAI と VAPID の両方のシークレットを読める', () => {
+    const { template } = synth();
+    const resources = getSecretReadResources(template, 'livetalk-notify-role');
+    expect(resources).toHaveLength(2);
+    expect(resources.some((r) => r.includes('/nagiyu/livetalk/dev/openai/api-key'))).toBe(true);
+    expect(resources.some((r) => r.includes('nagiyu-livetalk-vapid-dev'))).toBe(true);
+  });
+
+  it.each(['livetalk-consolidate-role', 'livetalk-acquire-role'])(
+    '%s は OpenAI のシークレットだけを読める',
+    (roleName) => {
+      const { template } = synth();
+      const resources = getSecretReadResources(template, roleName);
+      expect(resources).toHaveLength(1);
+      expect(resources[0]).toContain('/nagiyu/livetalk/dev/openai/api-key');
+    }
+  );
+
+  it('learn-activity ロールはシークレットを読めない', () => {
+    const { template } = synth();
+    expect(getSecretReadResources(template, 'livetalk-learn-activity-role')).toEqual([]);
   });
 
   it('EventBridge ルールはスケジュール起動の 4 バッチ分のみ', () => {

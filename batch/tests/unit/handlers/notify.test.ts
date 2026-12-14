@@ -9,6 +9,10 @@ jest.mock('@nagiyu/aws', () => ({
   getTableName: jest.fn(() => 'test-table'),
 }));
 
+jest.mock('@nagiyu/common/push', () => ({
+  getVapidConfig: () => ({ publicKey: '', privateKey: '', subject: 'mailto:support@nagiyu.com' }),
+}));
+
 jest.mock('@nagiyu/livetalk-core', () => ({
   createProfileRepository: jest.fn(),
   createFreshnessCheckRequestRepository: jest.fn(),
@@ -19,6 +23,13 @@ jest.mock('@nagiyu/livetalk-core', () => ({
   createTopicRepository: jest.fn(),
   createLLMClient: jest.fn(() => ({})),
   defaultUlidFactory: jest.fn(),
+}));
+
+const mockGetOpenAiApiKey = jest.fn();
+const mockGetVapidKeys = jest.fn();
+jest.mock('../../../src/lib/secrets.js', () => ({
+  getOpenAiApiKey: (...args: unknown[]) => mockGetOpenAiApiKey(...args),
+  getVapidKeys: (...args: unknown[]) => mockGetVapidKeys(...args),
 }));
 
 const mockNotifyAll = jest.fn();
@@ -49,6 +60,8 @@ function getReportedEvents() {
 describe('notify handler', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockGetOpenAiApiKey.mockResolvedValue('sk-test');
+    mockGetVapidKeys.mockResolvedValue({ publicKey: 'pub', privateKey: 'priv' });
     process.env.USE_IN_MEMORY_DB = 'true';
     process.env.ERROR_EVENTS_TABLE_NAME = 'test-error-events';
     resetErrorEventWriter();
@@ -75,6 +88,32 @@ describe('notify handler', () => {
     const body = JSON.parse(response.body);
     expect(body.notifiedUsers).toBe(3);
     expect(body.skippedUsers).toBe(2);
+  });
+
+  it('Secrets Manager の鍵と共通ライブラリの subject から vapidConfig を作って渡す', async () => {
+    mockNotifyAll.mockResolvedValue({
+      notifiedUsers: 0,
+      skippedUsers: 0,
+      failedUsers: 0,
+      failedUserIds: [],
+    });
+
+    const { handler } = await import('../../../src/handlers/notify.js');
+    await handler(makeEvent());
+
+    expect(mockNotifyAll).toHaveBeenCalledWith(
+      expect.objectContaining({
+        vapidConfig: { publicKey: 'pub', privateKey: 'priv', subject: 'mailto:support@nagiyu.com' },
+      })
+    );
+  });
+
+  it('API キーの取得に失敗したら通知せずに例外を再送出する', async () => {
+    mockGetOpenAiApiKey.mockRejectedValue(new Error('シークレット取得失敗'));
+
+    const { handler } = await import('../../../src/handlers/notify.js');
+    await expect(handler(makeEvent())).rejects.toThrow('シークレット取得失敗');
+    expect(mockNotifyAll).not.toHaveBeenCalled();
   });
 
   it('notifyAllUsers が throw した場合に元の例外を再送出する', async () => {
