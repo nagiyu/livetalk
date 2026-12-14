@@ -2,9 +2,9 @@
 
 import { use, useCallback, useEffect, useState } from 'react';
 import { Box, Container, Stack, Typography } from '@mui/material';
-import { Link, LoadingState } from '@nagiyu/ui';
+import { Button, Link, LoadingState } from '@nagiyu/ui';
 import type { NoteListItem } from '@/lib/notes/types';
-import { fetchNote } from '@/lib/notes/api-client';
+import { NOTE_API_ERROR_MESSAGES, NoteNotFoundError, fetchNote } from '@/lib/notes/api-client';
 import { formatNoteDate } from '@/lib/notes/messages';
 import NoteMarkdown from '@/components/NoteMarkdown';
 
@@ -25,15 +25,20 @@ export default function NoteDetailPage({ params }: NoteDetailPageProps) {
   const [note, setNote] = useState<NoteListItem | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [retryable, setRetryable] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
+    setRetryable(false);
     try {
       const item = await fetchNote(id);
       setNote(item);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'ノートの取得に失敗しました');
+      const notFound = e instanceof NoteNotFoundError;
+      setError(e instanceof Error ? e.message : NOTE_API_ERROR_MESSAGES.DETAIL_FAILED);
+      // 見つからない場合は何度やっても同じなので再試行を出さない
+      setRetryable(!notFound);
       setNote(null);
     } finally {
       setLoading(false);
@@ -53,9 +58,16 @@ export default function NoteDetailPage({ params }: NoteDetailPageProps) {
       {loading && <LoadingState variant="inline" data-testid="note-detail-loading" />}
 
       {!loading && error && (
-        <Typography color="error" variant="body2" role="alert">
-          {error}
-        </Typography>
+        <Stack spacing={1} sx={{ alignItems: 'flex-start' }}>
+          <Typography color="error" variant="body2" role="alert">
+            {error}
+          </Typography>
+          {retryable && (
+            <Button variant="outline" size="sm" onClick={load}>
+              もう一度読み込む
+            </Button>
+          )}
+        </Stack>
       )}
 
       {!loading && !error && note && (

@@ -1,10 +1,15 @@
-import { NOTE_API_ERROR_MESSAGES, fetchNote, fetchNotes } from '@/lib/notes/api-client';
+import {
+  NOTE_API_ERROR_MESSAGES,
+  NoteNotFoundError,
+  fetchNote,
+  fetchNotes,
+} from '@/lib/notes/api-client';
 
 const mockFetch = jest.fn();
 global.fetch = mockFetch as unknown as typeof fetch;
 
 const okJson = (data: unknown) => ({ ok: true, json: async () => data });
-const fail = () => ({ ok: false, json: async () => ({}) });
+const fail = (status = 500) => ({ ok: false, status, json: async () => ({}) });
 
 beforeEach(() => jest.clearAllMocks());
 
@@ -44,6 +49,15 @@ describe('fetchNote', () => {
 
   it('失敗時は DETAIL_FAILED を投げる', async () => {
     mockFetch.mockResolvedValueOnce(fail());
-    await expect(fetchNote('abc')).rejects.toThrow(NOTE_API_ERROR_MESSAGES.DETAIL_FAILED);
+    const error = await fetchNote('abc').catch((e) => e);
+    expect(error.message).toBe(NOTE_API_ERROR_MESSAGES.DETAIL_FAILED);
+    expect(error).not.toBeInstanceOf(NoteNotFoundError);
+  });
+
+  it.each([404, 400])('%i のときは NoteNotFoundError を投げる', async (status) => {
+    mockFetch.mockResolvedValueOnce(fail(status));
+    const error = await fetchNote('abc').catch((e) => e);
+    expect(error).toBeInstanceOf(NoteNotFoundError);
+    expect(error.message).toBe(NOTE_API_ERROR_MESSAGES.NOT_FOUND);
   });
 });
