@@ -9,7 +9,7 @@ import {
   createStudyTopicRepository,
   type ChatUseCaseParams,
 } from '@nagiyu/livetalk-core';
-import { getLLMClient } from './llm';
+import { getDecisionClient, getLLMClient } from './llm';
 import { getModerationClient } from './safety';
 import { getTopicRetriever } from './topic-retriever';
 
@@ -33,5 +33,6 @@ export function buildChatDependencies(): Omit<
     freshnessCheckRequestRepository: createFreshnessCheckRequestRepository(),
     noteRepository: createNoteRepository(),
     consolidationCursorRepository: createConsolidationCursorRepository(),
+    decisionClient: getDecisionClient(),
   };
 }

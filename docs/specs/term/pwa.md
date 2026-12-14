@@ -6,9 +6,11 @@ sources:
   - web/src/middleware.ts
   - web/src/components/InstallGuide.tsx
   - web/src/lib/pwa/standalone.ts
+  - web/src/lib/pwa/install-prompt.ts
+  - web/src/lib/pwa/messages.ts
   - web/src/lib/home/useOnboarding.ts
   - web/src/components/NotificationPermission.tsx
-sources_hash: 5bc603248ccc7b58c8454c273b4fd009a0fcf79980f5b40a73270d54345c1372
+sources_hash: 79e3d26df0e3e4920733e7c3b488baa50221c57d86f48922cc3953f147d06d6b
 ---
 
 # PWA
@@ -70,7 +72,8 @@ sources_hash: 5bc603248ccc7b58c8454c273b4fd009a0fcf79980f5b40a73270d54345c1372
 - スタンドアロンかどうかは、`display-mode: standalone` のメディアクエリか、`navigator.standalone` で判定する (`web/src/lib/pwa/standalone.ts`)
 - ホーム画面への追加の案内 (`InstallGuide.tsx`) は、端末で出し分ける
     - iOS (iPhone・iPad・iPod): 共有ボタンから「ホーム画面に追加」を選ぶ手順を示す
-    - それ以外: 「ホーム画面に追加する」ボタンを出す。ブラウザが `beforeinstallprompt` を発火していればその確認を出し、していなければ見送りとして扱う
+    - それ以外: 「ホーム画面に追加する」ボタンを出す。ブラウザが `beforeinstallprompt` を発火していればその確認を出し、していなければ、見送りとして記録せず、案内も閉じずに「ブラウザのメニューから「ホーム画面に追加」を選んでね」を添える
+    - `beforeinstallprompt` は、案内が出る前 (同意の前) にも発火しうる。案内の部品を読み込んだ時点から `web/src/lib/pwa/install-prompt.ts` が受けて取っておき、ボタンで使う。確認は 1 つのイベントで 1 回しか出せないので、使ったら手放す
 - 見送りの時刻は、ブラウザのローカルストレージ (`livetalk-install-snoozed-at`、`livetalk-notification-snoozed-at`) に残す (nagiyu/nagiyu-browser の `docs/local-storage.md`)。「あとでね」を押したとき、またはホーム画面への追加を受け入れたときに記録する
 
 ## 理由
