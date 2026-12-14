@@ -3,7 +3,7 @@ sources:
   - core/src/entities/lifecycle.entity.ts
   - core/src/lifecycle/state-resolver.ts
   - core/src/constants.ts
-sources_hash: cd62c9b3eb9e6ecc9776171679fc192472206d386c3d1a5e747baba82ad92ac8
+sources_hash: 78f964ea3909f114dcf17caff524731177ed24533f11d81d8c0a8903727544f1
 ---
 
 # lifecycle (生活サイクル)
