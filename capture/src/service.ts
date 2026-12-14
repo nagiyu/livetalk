@@ -582,7 +582,7 @@ const noteDetail: Scenario = {
     await open(
       'note-missing',
       (p) => mockJson(p, '**/api/notes/note-missing', { error: 'NOT_FOUND' }, 404),
-      'ノートの取得に失敗しました'
+      'ノートが見つかりませんでした'
     );
     await ctx.shot('not-found');
   },

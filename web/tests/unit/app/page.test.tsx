@@ -241,7 +241,7 @@ describe('AudioContext unlock（iOS Safari autoplay 制約対策）', () => {
 
   it('2 回目の submit では AudioContext を再生成しない（インスタンスを再利用）', async () => {
     setupFetchMocks(true);
-    const { MockAudioContext, mockResume } = setupMockAudioContext('suspended');
+    const { MockAudioContext } = setupMockAudioContext('suspended');
     const user = userEvent.setup();
 
     render(<HomePage />);
@@ -256,8 +256,9 @@ describe('AudioContext unlock（iOS Safari autoplay 制約対策）', () => {
     await user.type(input, 'テスト2');
     await user.click(screen.getByRole('button', { name: '送信' }));
 
+    // resume の回数は見ない。モックの state は suspended のまま変わらないため、
+    // 入力中のキー操作やクリックでも、止まった AudioContext を再開する経路が resume を呼ぶ。
     expect(MockAudioContext).toHaveBeenCalledTimes(1);
-    expect(mockResume).toHaveBeenCalledTimes(2);
   });
 
   it('window.AudioContext が undefined のとき webkitAudioContext をフォールバックで使う', async () => {

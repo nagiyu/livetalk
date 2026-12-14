@@ -2,6 +2,9 @@
 sources:
   - core/src/llm-client/models.ts
   - core/src/llm-client/openai-client.ts
+  - core/src/llm-client/openai-decision-client.ts
+  - core/src/study/knowledge-gate-shadow.ts
+  - web/src/lib/server/llm.ts
   - core/src/llm-client/factory.ts
   - core/src/llm-client/schemas/consolidation.schema.ts
   - core/src/llm-client/schemas/escalation.schema.ts
@@ -17,12 +20,12 @@ sources:
   - core/src/lib/llm-retry.ts
   - web/src/lib/server/voice.ts
   - web/src/lib/server/safety.ts
-sources_hash: eb602d43e2cbbddc7da42acfccc73ef20f95945a2a847df2f7bd3a26e8001660
+sources_hash: 47f5c77d9c09ca90feb6d8f9921cadac78e9f27b61013807c5f8e80a0b78dd75
 ---
 
 # OpenAI の使い方
 
-LiveTalk が OpenAI の API をどう使うか。会話・要約・分類・Web 検索のモデルと推論の強さ、Structured Outputs、埋め込み、Moderation、音声合成 (Realtime API)。API キーは[シークレット](./secrets.md)の OpenAI API キーで、環境変数 `OPENAI_API_KEY` で渡される ([Web の実行環境](./web-runtime.md)、[バッチの実行環境](./batch-runtime.md))。
+LiveTalk が OpenAI の API をどう使うか。会話・要約・分類・Web 検索のモデルと推論の強さ、Structured Outputs、Decisions、埋め込み、Moderation、音声合成 (Realtime API)。API キーは[シークレット](./secrets.md)の OpenAI API キーで、環境変数 `OPENAI_API_KEY` で渡される ([Web の実行環境](./web-runtime.md)、[バッチの実行環境](./batch-runtime.md))。
 
 ## モデルと推論の強さ
 
@@ -34,6 +37,7 @@ LiveTalk が OpenAI の API をどう使うか。会話・要約・分類・Web 
 | 要約 (`summarize`) | `gpt-5.6-luna` | `low` | [集約バッチ](../batch/consolidate-conversations.md)の Topic の集約、記憶の削除のあとの要約の作り直し、[ノート](../term/note.md)の手紙 |
 | 分類 (`classify`) | `gpt-5.6-luna` | `none` | 知識ゲート (勉強が要る話題かの判定)、[通知バッチ](../batch/notify.md)の予定の日付の抽出、[取得バッチ](../batch/acquire.md)の変化の判定と探索の角度の選択 |
 | Web 検索 (`research`) | `gpt-5.6-luna` | `low` | [取得バッチ](../batch/acquire.md)の Web 検索 |
+| 判定 (`decision`) | `gpt-6-luna` | - | 知識ゲートの並走 (下の「Decisions」) |
 | 埋め込み | `text-embedding-3-small` (1,536 次元) | - | 話題の想起 (Web)、集約 (バッチ) |
 | Moderation | `omni-moderation-latest` | - | チャットの応答の検査 |
 | 音声合成 | `gpt-realtime-2.1-mini` (声は `marin`) | - | 音声が OpenAI のキャラクター ([キャラクター](../term/character.md)) |
@@ -73,6 +77,16 @@ LiveTalk が OpenAI の API をどう使うか。会話・要約・分類・Web 
 - チャットの応答 (`chatStream`) は、ストリーミングで返すので、Structured Outputs の対象にしない
 - Web 検索の応答は、`research` の専用のスキーマ (話題・要約・出典の URL・コメント) で、同じ方法で受ける
 
+## Decisions
+
+知識ゲートの「勉強が要るか」を、Decisions API (`decisions.create`) の predicate (真偽の問い) でも問い、今の方式 (`KnowledgeGateSchema` の分類) と並走させている。切り替えるかを決めるための計測で、会話の応答は今の方式の判定で決まり、Decisions の結果を待たない。
+
+- 問いの文は、今の方式のプロンプトと同じ基準 (外部の情報で、キャラクターがまだ知らない。利用者自身のこと・一般常識・キャラクターへの質問・雑談は偽) にそろえる。入力は発言の本文だけ
+- 再試行はしない。使用量は `[llm-usage]` に、用途 `decision` で出る
+- 両方の結果は、構造化ログ `[knowledge-gate-shadow] 知識ゲートの並走の結果` に出る。入るのは、利用者 ID・キャラクター ID・発言のメッセージ ID、今の方式の判定 (`classifyNeedsStudy`) と待ち時間、Decisions の確率 (`decisionProbability`)・モデル・待ち時間、失敗したときはそれぞれのエラーの文言。発言の本文は入れず、メッセージ ID から会話履歴を引く
+- 想起した話題に WEB fact があって知識ゲートを飛ばすときは、Decisions も呼ばない
+- API キーがないとき (開発) と、インメモリの動作のときは、並走しない
+
 ## Web 検索
 
 [取得バッチ](../batch/acquire.md)が、`responses.parse` に `web_search` のツールを付けて呼ぶ。ツールの呼び出しは必須 (`tool_choice: required`) にする。検索の回数は、応答の `web_search_call` を、検索・ページを開く・ページ内の検索・その他に分けて数え、検索の成否にかかわらずログに出す。応答が不正でも、検索は課金済みなので、投げる前に数える。
@@ -109,4 +123,6 @@ OpenAI の利用額そのものの上限は、AWS や CDK では決められな�
 - Structured Outputs を使うのは、「JSON だけを返せ」とプロンプトで指示して `JSON.parse` する方法では、パースの失敗で記憶の抽出が静かに失われる (silent failure)、形式が揺れる、型が保証されない、という問題があるため。デコーダーの水準で型が保証され、揺れも出ない。会話の応答はストリーミングで返すので、JSON のスキーマが適用できず、対象にしない
 - 再試行の対象にストリーミングを入れないのは、途中まで出した出力が重複するため
 - Web 検索に出力の上限を付けるのは、生成が長引いたときの 1 回の課金を抑えるため。タイムアウトでリクエストを取り消しても、相手の側で生成がどこで止まるかはこちらから確かめられないので、取り消しだけには頼らない。上限は、ふつうのリサーチの出力 (推論のトークンの中央値が 580) の十分外に置く。上限で止まったものを再試行しないのは、再試行すると、その回数だけ上限まで課金されうるため
+- Decisions だけ `gpt-6-luna` を使うのは、Decisions が受け付けるモデルが `gpt-6-luna` だけのため。Decisions を再試行しないのは、待ち時間を比べるための計測に、再試行の分が混ざらないようにするため。Decisions と今の方式は同時に呼び始め、同じ条件で待ち時間を比べる
+- Decisions の確率は推定値で、しきい値は実データで合わせる必要がある。正解のラベルがないので、並走で判定が食い違った発言を人が見て、しきい値と、どちらの判定が妥当かを決める
 - 音声の合成は、`gpt-realtime-*` が `/v1/audio/speech` では使えず、Realtime API 専用のため、WebSocket で行う。Realtime のモデルは会話用で、何も指示しないと入力の文に返答してしまうので、読み上げ専用の指示を必ず付ける
