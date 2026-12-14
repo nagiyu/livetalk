@@ -17,7 +17,10 @@ jest.mock('@/lib/server/api-error-reporting', () => ({
   ...jest.requireActual('@/lib/server/api-error-reporting'),
   errorReporter: { report: jest.fn().mockResolvedValue(null), onError: jest.fn(() => jest.fn()) },
 }));
-jest.mock('@/lib/server/llm', () => ({ getLLMClient: jest.fn() }));
+jest.mock('@/lib/server/llm', () => ({
+  getLLMClient: jest.fn(),
+  getDecisionClient: jest.fn().mockReturnValue(undefined),
+}));
 jest.mock('@/lib/server/safety', () => ({ getModerationClient: jest.fn().mockReturnValue({}) }));
 jest.mock('@/lib/server/topic-retriever', () => ({
   getTopicRetriever: jest.fn().mockReturnValue({}),

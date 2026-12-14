@@ -13,7 +13,7 @@ sources:
   - core/src/live-call/usage.ts
   - core/src/live-call/live-session-client.ts
   - core/src/characters/ageha-live.ts
-sources_hash: 74f846099d3d03b49729621b44a9b28b2739a39d85362ec0c9665a3da389c058
+sources_hash: 9fbe87c241e71e1c75e124b55298b5d4aa06548179199f350d2b3f510bcacce6
 ---
 
 # 通話 API
