@@ -5,6 +5,7 @@ export const PWA_MESSAGES = {
   ANDROID_INSTALL_BUTTON: 'ホーム画面に追加する',
   NOTIFICATION_BUTTON: '通知を許可する',
   SKIP: 'あとでね',
+  INSTALL_UNAVAILABLE_HINT: 'ブラウザのメニューから「ホーム画面に追加」を選んでね',
   NOTIFICATION_DENIED_HINT: 'ブラウザの設定から通知を許可してね',
   NOTIFICATION_ERROR: '通知の設定に失敗しちゃった。あとでもう一度試してね',
 } as const;

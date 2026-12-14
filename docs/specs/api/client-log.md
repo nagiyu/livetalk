@@ -3,7 +3,7 @@ sources:
   - web/src/app/api/client-log/route.ts
   - web/src/app/api/client-log/constants.ts
   - web/src/lib/client-logger.ts
-sources_hash: 657b22dbbd861f94634f58deaf8f66776dfccdd30b405ab3ca267e28b69bd5a4
+sources_hash: 27ab71c4aa690d10e34eaeb12a869fd137529b2c8d4dfd5ffe0d6df590f3b9e0
 ---
 
 # クライアントログ API
@@ -28,6 +28,7 @@ sources_hash: 657b22dbbd861f94634f58deaf8f66776dfccdd30b405ab3ca267e28b69bd5a4
 
 - 成功は本文なしの 204。報告の `serviceId` は `livetalk`。`context` には、受け取った `context` の項目を入れ、最後に利用者の ID (`userId`) を重ねる。受け取った `context` の `userId` は使わない
 - 画面が送るのは、チャット通信の失敗、音声の再生・デコードの失敗、捕捉されなかった例外、画面の描画中の例外。画面側の送信は、失敗しても何もしない
+- 画面は `message` を条件に収めてから送る。1,000 文字を超える文は、1,000 文字になるよう切り詰めて末尾に `…` を付ける。空の文は `(メッセージなし)` に置き換える。例外の文の全体は、例外の値を持つ報告なら `context` の `errorMessage` に残る
 - 画面が送る `context` には、ブラウザの情報 (`userAgent`、ホーム画面から起動したか `standalone`) と、報告ごとの調査用の項目 (画面の名前 `screen`、音声の状態など) が入る。例外の値を持つ報告では、さらに `errorName` / `errorMessage` / `errorStack` を最後に重ねる。この 3 項目はサーバー側の報告と同じ組み立てで、Error でない値では `errorName` が値の型名になり、`errorStack` を持たない
     - 例外の値を持つ報告: 描画中の例外、捕捉されなかった例外 (例外の値が取れたときだけ)、処理されなかった Promise の拒否、チャット通信の例外、音声のデコード・再生の失敗
     - HTTP の状態での失敗と、ストリームの `error` イベントは、例外の値を持たないので 3 項目を付けない
