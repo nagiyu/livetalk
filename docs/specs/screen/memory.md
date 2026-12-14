@@ -6,7 +6,7 @@ sources:
   - web/src/components/MemoryDeleteDialog.tsx
   - web/src/lib/memory/messages.ts
   - web/src/lib/memory/api-client.ts
-sources_hash: 1695308db70395ba876280ce7aa8e8eb001a214d810112fd834084ffbbfa87d9
+sources_hash: c73bcb54b36aff9cb4719dd30b52fbd4622d50fdf2c7634054eb282bcfbd2af7
 ---
 
 # 記憶画面
