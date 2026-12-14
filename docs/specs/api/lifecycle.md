@@ -3,7 +3,7 @@ sources:
   - web/src/app/api/lifecycle/route.ts
   - core/src/lifecycle/state-resolver.ts
   - core/src/constants.ts
-sources_hash: 851517dd352b5531232f150229f15db15fe6f3ad57686647d2151ef3b61ea3a8
+sources_hash: 5a90721d786cf7c73e5ae08ed21b9d0e598c39813aa9b49ae6b48768d03d4389
 ---
 
 # 生活サイクル API

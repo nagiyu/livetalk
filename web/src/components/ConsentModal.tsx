@@ -1,7 +1,15 @@
 'use client';
 
 import { useState, useCallback } from 'react';
-import { Dialog, DialogTitle, DialogContent, DialogActions, Typography, Box } from '@mui/material';
+import {
+  Alert,
+  Dialog,
+  DialogTitle,
+  DialogContent,
+  DialogActions,
+  Typography,
+  Box,
+} from '@mui/material';
 import { Button, Checkbox, Link } from '@nagiyu/ui';
 import type { ConsentNotice, RevisedDocument } from '@/lib/consent/notice';
 
@@ -149,20 +157,11 @@ export default function ConsentModal({
         )}
 
         {!isRevision && (
-          <Box
-            sx={{
-              bgcolor: 'warning.light',
-              color: 'warning.contrastText',
-              p: 2,
-              borderRadius: 1,
-              mb: 3,
-              fontSize: '0.85rem',
-            }}
-          >
+          <Alert severity="warning" sx={{ mb: 3, fontSize: '0.85rem' }}>
             本サービスは AI キャラクターとの会話を楽しむエンターテイメントサービスです。
             医療・心理カウンセリング・診断を目的としたものではありません。
             精神的な辛さを感じているときは、専門機関への相談をおすすめします。
-          </Box>
+          </Alert>
         )}
 
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
