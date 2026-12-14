@@ -20,12 +20,12 @@ sources:
   - core/src/lib/llm-retry.ts
   - web/src/lib/server/voice.ts
   - web/src/lib/server/safety.ts
-sources_hash: 24ed04eee4503a026ae0be3c977a7622a3890b2f5d99151d66ea8a7d5596996f
+sources_hash: d08583908a3b5e9c75c9458a2d4a3e554638489cc6bf3200caf3b0a22f43d070
 ---
 
 # OpenAI の使い方
 
-LiveTalk が OpenAI の API をどう使うか。会話・要約・分類・Web 検索のモデルと推論の強さ、Structured Outputs、Decisions、埋め込み、Moderation、音声合成 (Realtime API)。API キーは[シークレット](./secrets.md)の OpenAI API キーで、環境変数 `OPENAI_API_KEY` で渡される ([Web の実行環境](./web-runtime.md)、[バッチの実行環境](./batch-runtime.md))。
+LiveTalk が OpenAI の API をどう使うか。会話・要約・分類・Web 検索のモデルと推論の強さ、Structured Outputs、Decisions、埋め込み、Moderation、音声合成 (Realtime API)。API キーは[シークレット](./secrets.md)の OpenAI API キーで、Web には環境変数 `OPENAI_API_KEY` で渡され ([Web の実行環境](./web-runtime.md))、バッチは実行のときに Secrets Manager から読む ([バッチの実行環境](./batch-runtime.md))。
 
 ## モデルと推論の強さ
 
