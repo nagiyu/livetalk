@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Box, Paper, Typography } from '@mui/material';
 import IosShareIcon from '@mui/icons-material/IosShare';
 import AddBoxIcon from '@mui/icons-material/AddBox';
@@ -8,10 +8,11 @@ import { Button } from '@nagiyu/ui';
 import { detectPlatform, snoozeInstallGuide } from '@/lib/pwa/standalone';
 import { PWA_MESSAGES } from '@/lib/pwa/messages';
 
-interface BeforeInstallPromptEvent extends Event {
-  prompt: () => Promise<void>;
-  userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
-}
+import { listenForInstallPrompt, takeInstallPrompt } from '@/lib/pwa/install-prompt';
+
+// beforeinstallprompt は案内が表示されるより前に発火しうる。コンポーネントの表示後に聞き始めると
+// 取りこぼすため、HomePageClient が import した時点 (同意の前) から聞き始める。
+listenForInstallPrompt();
 
 export interface InstallGuideProps {
   onSkip: () => void;
@@ -19,17 +20,8 @@ export interface InstallGuideProps {
 
 export default function InstallGuide({ onSkip }: InstallGuideProps) {
   const platform = detectPlatform();
-  const deferredPromptRef = useRef<BeforeInstallPromptEvent | null>(null);
   const [installing, setInstalling] = useState(false);
-
-  useEffect(() => {
-    const handler = (e: Event) => {
-      e.preventDefault();
-      deferredPromptRef.current = e as BeforeInstallPromptEvent;
-    };
-    window.addEventListener('beforeinstallprompt', handler);
-    return () => window.removeEventListener('beforeinstallprompt', handler);
-  }, []);
+  const [unavailable, setUnavailable] = useState(false);
 
   const handleSkip = useCallback(() => {
     snoozeInstallGuide();
@@ -37,11 +29,13 @@ export default function InstallGuide({ onSkip }: InstallGuideProps) {
   }, [onSkip]);
 
   const handleAndroidInstall = useCallback(async () => {
-    const promptEvent = deferredPromptRef.current;
+    const promptEvent = takeInstallPrompt();
     if (!promptEvent) {
-      handleSkip();
+      // ブラウザがまだ許していない、または対応していない。見送りにも閉じもせず、手動の手順を示す
+      setUnavailable(true);
       return;
     }
+    setUnavailable(false);
     setInstalling(true);
     try {
       await promptEvent.prompt();
@@ -52,9 +46,8 @@ export default function InstallGuide({ onSkip }: InstallGuideProps) {
       }
     } finally {
       setInstalling(false);
-      deferredPromptRef.current = null;
     }
-  }, [handleSkip, onSkip]);
+  }, [onSkip]);
 
   return (
     <Paper variant="outlined" sx={{ p: 2, display: 'flex', flexDirection: 'column', gap: 1.5 }}>
@@ -80,6 +73,9 @@ export default function InstallGuide({ onSkip }: InstallGuideProps) {
         >
           {PWA_MESSAGES.ANDROID_INSTALL_BUTTON}
         </Button>
+      )}
+      {unavailable && (
+        <Typography variant="body2">{PWA_MESSAGES.INSTALL_UNAVAILABLE_HINT}</Typography>
       )}
       <Box sx={{ textAlign: 'center' }}>
         <Button variant="ghost" size="sm" onClick={handleSkip}>

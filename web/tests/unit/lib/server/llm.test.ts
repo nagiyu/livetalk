@@ -1,13 +1,23 @@
 /**
  * @jest-environment node
  */
-import { getLLMClient, setLLMClientForTesting } from '@/lib/server/llm';
-import type { ILLMClient } from '@nagiyu/livetalk-core';
+import {
+  getDecisionClient,
+  getLLMClient,
+  setDecisionClientForTesting,
+  setLLMClientForTesting,
+} from '@/lib/server/llm';
+import type { IDecisionClient, ILLMClient } from '@nagiyu/livetalk-core';
 
 jest.mock('@nagiyu/livetalk-core', () => ({
   ...jest.requireActual('@nagiyu/livetalk-core'),
   createLLMClient: jest.fn(() => mockLLMInstance),
+  createDecisionClient: jest.fn(() => mockDecisionInstance),
 }));
+
+const mockDecisionInstance: IDecisionClient = {
+  decidePredicate: jest.fn(),
+};
 
 const mockLLMInstance: ILLMClient = {
   chatStream: jest.fn(),
@@ -52,5 +62,46 @@ describe('setLLMClientForTesting', () => {
     setLLMClientForTesting(null);
     const client = getLLMClient();
     expect(client).toBeDefined();
+  });
+});
+
+describe('getDecisionClient', () => {
+  const originalEnv = { ...process.env };
+
+  afterEach(() => {
+    process.env = { ...originalEnv };
+    setDecisionClientForTesting(null);
+  });
+
+  it('API キーがあれば、Decisions のクライアントを返す (シングルトン)', () => {
+    process.env.OPENAI_API_KEY = 'sk-test';
+    delete process.env.USE_IN_MEMORY_DB;
+
+    const c1 = getDecisionClient();
+    expect(c1).toBe(mockDecisionInstance);
+    expect(getDecisionClient()).toBe(c1);
+  });
+
+  it('API キーが無ければ、並走しない (undefined)', () => {
+    delete process.env.OPENAI_API_KEY;
+    delete process.env.USE_IN_MEMORY_DB;
+
+    expect(getDecisionClient()).toBeUndefined();
+  });
+
+  it('インメモリの動作のときは、並走しない (undefined)', () => {
+    process.env.OPENAI_API_KEY = 'sk-test';
+    process.env.USE_IN_MEMORY_DB = 'true';
+
+    expect(getDecisionClient()).toBeUndefined();
+  });
+
+  it('注入したクライアントが返される', () => {
+    process.env.OPENAI_API_KEY = 'sk-test';
+    delete process.env.USE_IN_MEMORY_DB;
+    const testClient: IDecisionClient = { decidePredicate: jest.fn() };
+    setDecisionClientForTesting(testClient);
+
+    expect(getDecisionClient()).toBe(testClient);
   });
 });

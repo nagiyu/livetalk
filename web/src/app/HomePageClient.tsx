@@ -1,6 +1,6 @@
 'use client';
 
-import { Suspense, useState } from 'react';
+import { Suspense, useLayoutEffect, useState } from 'react';
 import { Box, Container, Typography } from '@mui/material';
 import ChatInput from '@/components/ChatInput';
 import ResponseDisplay from '@/components/ResponseDisplay';
@@ -133,7 +133,15 @@ function HomePageInner({ authUrl }: HomePageClientProps) {
   // ヘッダー・フッターの実寸を引いた画面の高さ。決め打ちだと、折り返しで高さが変わるフッターや
   // モバイルのアドレスバーとずれて、ページ全体が画面より高くなる。
   const chatHeight = useChatViewportHeight();
-  const { ref: scrollAreaRef, stickToEnd } = useAutoScrollToEnd<HTMLDivElement>();
+  const { ref: scrollAreaRef, stickToEnd, scrollToStart } = useAutoScrollToEnd<HTMLDivElement>();
+
+  // 案内が出ると末尾追従で上の案内の文が画面外へ出て、ボタンだけ見える。案内の間は先頭を見せる。
+  // layout effect は MutationObserver のコールバックより先に走るため、追従に上書きされない。
+  useLayoutEffect(() => {
+    if (onboardingPhase === 'install' || onboardingPhase === 'notification') {
+      scrollToStart();
+    }
+  }, [onboardingPhase, scrollToStart]);
 
   // 自分が送ったときは、読み返している最中でも新しい発言の位置へ移る
   const handleSend = (text: string) => {

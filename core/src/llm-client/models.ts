@@ -25,6 +25,11 @@ export const LLM_MODELS = {
   classify: 'gpt-5.6-luna',
   /** Web リサーチ */
   research: 'gpt-5.6-luna',
+  /**
+   * 型付きの判定 (Decisions API)。Decisions が受け付けるモデルは `gpt-6-luna` だけのため、
+   * 既定モデルとは別に持つ。知識ゲートの並走にだけ使う
+   */
+  decision: 'gpt-6-luna',
   /** テキスト埋め込み（1536 次元）。軽量・高速・低コスト */
   embedding: 'text-embedding-3-small',
 } as const;

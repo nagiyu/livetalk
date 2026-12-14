@@ -5,4 +5,3 @@ export const CLIENT_LOG_ERROR_MESSAGES = {
 
 export const CLIENT_LOG_ALLOWED_SEVERITIES = ['warning', 'error', 'critical'] as const;
 export const CLIENT_LOG_MAX_TITLE_LENGTH = 200;
-export const CLIENT_LOG_MAX_MESSAGE_LENGTH = 1000;
