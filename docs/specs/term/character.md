@@ -6,7 +6,7 @@ sources:
   - web/src/lib/characters/registry.ts
   - web/src/lib/characters/client-profiles.ts
   - web/src/lib/characters/CharacterContext.tsx
-sources_hash: 1cd8b31c3fe2cd0abfa890dc4a3d2cdec20160fda75055e1f576c2370e882f4c
+sources_hash: 9a8a2265c28257309d9fb62c574c9330a1d993d00cf56c36552872c42bc88c09
 ---
 
 # キャラクター

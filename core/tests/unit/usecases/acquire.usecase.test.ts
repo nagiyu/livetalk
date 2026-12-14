@@ -4,7 +4,9 @@ import {
   acquireForUser,
   shouldAcquireNow,
   buildLatestInfoQuery,
+  collectOtherRecentAngles,
 } from '../../../src/usecases/acquire.usecase.js';
+import type { ExplorationEntity } from '../../../src/entities/exploration.entity.js';
 import { InMemoryStudyUsageRepository } from '../../../src/repositories/in-memory-study-usage.repository.js';
 import { createDailyResearchAllowance } from '../../../src/study/research-allowance.js';
 import type { ResearchAllowance } from '../../../src/study/research-allowance.js';
@@ -69,6 +71,55 @@ function makeChangeDetector(defaultResult = true): IWebFactChangeDetector {
 function makeAngleGenerator(angle: string | null = null): IExplorationAngleGenerator {
   return { generate: jest.fn(async () => angle) };
 }
+
+describe('collectOtherRecentAngles', () => {
+  function exploration(
+    topicId: string,
+    exploredAt: number,
+    recentAngles: string[]
+  ): ExplorationEntity {
+    return { userId: 'u1', characterId: 'hiyori', topicId, exploredAt, recentAngles, updatedAt: 0 };
+  }
+
+  it('新しい起点から順に、各起点の角度を 1 件ずつ回して集める', () => {
+    const result = collectOtherRecentAngles(
+      [
+        exploration('old', 1, ['old-1', 'old-2']),
+        exploration('new', 3, ['new-1', 'new-2', 'new-3']),
+        exploration('mid', 2, ['mid-1']),
+      ],
+      'self',
+      []
+    );
+
+    expect(result).toEqual(['new-1', 'mid-1', 'old-1', 'new-2', 'old-2', 'new-3']);
+  });
+
+  it('起点自身の記録と、起点自身の角度に重なるものと、重複を除く', () => {
+    const result = collectOtherRecentAngles(
+      [
+        exploration('self', 9, ['self-1']),
+        exploration('a', 2, ['共通', 'a-2']),
+        exploration('b', 1, ['共通', '自分と同じ']),
+      ],
+      'self',
+      ['自分と同じ']
+    );
+
+    expect(result).toEqual(['共通', 'a-2']);
+  });
+
+  it('上限件数で切り詰める', () => {
+    const result = collectOtherRecentAngles(
+      [exploration('a', 2, ['a-1', 'a-2']), exploration('b', 1, ['b-1', 'b-2'])],
+      'self',
+      [],
+      3
+    );
+
+    expect(result).toEqual(['a-1', 'b-1', 'a-2']);
+  });
+});
 
 describe('shouldAcquireNow', () => {
   // 14:00 ローカル時刻（起床中・非ピーク）
@@ -2125,8 +2176,62 @@ describe('acquireForUser: care 自発リサーチの探索の角度', () => {
       selfFactTexts: ['ボカロが好き'],
       knownWebFactTexts: ['既知の WEB 事実'],
       recentAngles: ['ボカロ 新作'],
+      otherRecentAngles: [],
       today: awakeNonPeak,
     });
+  });
+
+  it('ほかの起点で最近探索した角度も、角度の生成に渡す', async () => {
+    await seedTopic();
+    await explorationRepo.put({
+      userId: 'u1',
+      characterId: 'hiyori',
+      topicId: 'topic-similar',
+      exploredAt: NOW_MS - 1000,
+      recentAngles: ['n-buna 楽曲提供 2026', 'ボカロ 新作'],
+    });
+    await explorationRepo.put({
+      userId: 'u1',
+      characterId: 'hiyori',
+      topicId: 'topic-1',
+      exploredAt: NOW_MS - 2 * COOLDOWN_MS,
+      recentAngles: ['ボカロ 新作'],
+    });
+    const angleGenerator = makeAngleGenerator('ボカロ ライブ 2026');
+
+    await run({ angleGenerator });
+
+    expect(angleGenerator.generate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        recentAngles: ['ボカロ 新作'],
+        otherRecentAngles: ['n-buna 楽曲提供 2026'],
+      })
+    );
+  });
+
+  it('同じ回で先に探索した起点の角度を、後の起点の角度の生成に渡す', async () => {
+    await seedTopic('topic-a', '音楽の好み', 9);
+    await seedTopic('topic-b', '音楽の好みと楽曲発掘', 8);
+    const angleGenerator: IExplorationAngleGenerator = {
+      generate: jest
+        .fn(async (): Promise<string | null> => null)
+        .mockResolvedValueOnce('n-buna 楽曲提供 2026')
+        .mockResolvedValueOnce('ヨルシカ ライブ 2026'),
+    };
+
+    await run({ angleGenerator });
+
+    expect(angleGenerator.generate).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({ subject: '音楽の好み', otherRecentAngles: [] })
+    );
+    expect(angleGenerator.generate).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({
+        subject: '音楽の好みと楽曲発掘',
+        otherRecentAngles: ['n-buna 楽曲提供 2026'],
+      })
+    );
   });
 
   it('care 0 の Topic は起点にならない', async () => {

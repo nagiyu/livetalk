@@ -10,7 +10,7 @@ sources:
   - core/src/constants.ts
   - core/src/repositories/chat-guard-counting.ts
   - core/src/lib/chat-guard-window.ts
-sources_hash: 69a7b7ef718b7a3bf03bdec3a5c25abb9ba813370aee81227ad0eba67c06743b
+sources_hash: 7260c26d5ebad49456c2d265fbf7b0bceb7097fd58c2087e320410b656d34e79
 ---
 
 # チャット API
