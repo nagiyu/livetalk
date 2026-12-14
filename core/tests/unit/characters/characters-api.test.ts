@@ -27,6 +27,13 @@ describe('通話の試作キャラ (ageha-live)', () => {
     expect(def?.license).toBe(ageha?.license);
   });
 
+  it('通話の声は harema で、ほかのキャラは通話の設定を持たない', () => {
+    expect(def?.liveCall).toEqual({ voice: 'harema' });
+    expect(CHARACTER_DEFINITIONS.filter((c) => c.liveCall).map((c) => c.id)).toEqual([
+      'ageha-live',
+    ]);
+  });
+
   it('ID が重複しない', () => {
     const ids = getAllCharacterIds();
     expect(new Set(ids).size).toBe(ids.length);
