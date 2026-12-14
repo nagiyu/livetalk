@@ -1,4 +1,9 @@
-export type { CharacterDefinition, PersonalityDefinition } from './types.js';
+export type {
+  CharacterDefinition,
+  PersonalityDefinition,
+  LiveCallConfig,
+  LiveCallVoice,
+} from './types.js';
 export { hiyori } from './hiyori.js';
 export { ageha } from './ageha.js';
 export { agehaLive } from './ageha-live.js';

@@ -2,7 +2,7 @@
 sources:
   - core/src/usecases/chat-usecase.ts
   - web/src/lib/home/useChatStream.ts
-sources_hash: 858bfb236143ee85086e4a9cf8076decd6a2ff7296257f489f0ea3e735ea0d99
+sources_hash: 03dc73653ee9c217c6fcaf94aa8132f9e1d29ab1136df38f7362eeda2416bc03
 ---
 
 # チャットのイベント
@@ -20,5 +20,5 @@ sources_hash: 858bfb236143ee85086e4a9cf8076decd6a2ff7296257f489f0ea3e735ea0d99
 | `done` | 終わり | 音声の再生が終わると待機に戻る |
 | `error` | 失敗の通知 | 共通の失敗の文言を出す |
 
-- 音声は、文の区切りごとに作る。作れなかった文の `sentence` は送らず、文字だけが残る
+- 音声は、文の区切りごとに作る。音声の合成を使わない呼び出し (通話の頭脳、[通話 API](../api/live.md)) では、`sentence` を返さない。作れなかった文の `sentence` は送らず、文字だけが残る
 - `done` も `error` も来ずに閉じたときは、画面が終わりと見なして待機に戻す

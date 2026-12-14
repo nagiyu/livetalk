@@ -1,5 +1,5 @@
 import { hiyori, ageha, agehaLive, DEFAULT_CHARACTER_ID } from '@nagiyu/livetalk-core';
-import type { CharacterDefinition } from '@nagiyu/livetalk-core';
+import type { CharacterDefinition, LiveCallConfig } from '@nagiyu/livetalk-core';
 import {
   getCharacterRenderProfile,
   canUseCharacter,
@@ -52,6 +52,19 @@ export function hasCharacter(characterId: string): boolean {
  */
 export function hasCharacterFor(roles: string[], characterId: string): boolean {
   return hasCharacter(characterId) && canUseCharacter(roles, characterId);
+}
+
+/**
+ * 利用者が通話で話せるキャラクターの定義を返す。通話の設定 (`liveCall`) を持たないキャラクター、
+ * 未登録の id、その利用者が使えない id は null。
+ */
+export function getLiveCallCharacter(
+  roles: string[],
+  characterId: string
+): (CharacterDefinition & { liveCall: LiveCallConfig }) | null {
+  if (!hasCharacterFor(roles, characterId)) return null;
+  const definition = DEFINITIONS[characterId];
+  return definition.liveCall ? { ...definition, liveCall: definition.liveCall } : null;
 }
 
 /**
