@@ -29,7 +29,7 @@ export const SAFETY_RESOURCES: SafetyResource[] = [
     url: 'https://telljp.com/lifeline/',
   },
   {
-    name: '緊急時（救急・警察）',
+    name: '緊急時（救急）',
     description: '生命の危機がある場合',
     phone: '119',
     url: null,
