@@ -77,7 +77,11 @@ const mockSearchParamsGet = jest.fn().mockReturnValue(null);
 jest.mock('next/navigation', () => ({
   useSearchParams: jest.fn(() => ({
     get: mockSearchParamsGet,
+    has: (key: string) => mockSearchParamsGet(key) !== null,
+    toString: () => '',
   })),
+  useRouter: jest.fn(() => ({ replace: jest.fn() })),
+  usePathname: jest.fn(() => '/'),
 }));
 
 // オンボーディング判定がチャットテストに干渉しないようにスタブ化する
