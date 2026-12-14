@@ -53,6 +53,7 @@ beforeEach(() => {
     characterId: 'hiyori',
     isCharacterRestored: true,
     setCharacterId: jest.fn(),
+    availableCharacterIds: ['hiyori', 'ageha'],
   });
   // デフォルトのモック実装（loaded/loading 表示）に戻す
   mockNoteList.mockImplementation(({ loading }) => (
@@ -66,6 +67,7 @@ describe('NotesPage（characterId 連携）', () => {
       characterId: 'hiyori',
       isCharacterRestored: true,
       setCharacterId: jest.fn(),
+      availableCharacterIds: ['hiyori', 'ageha'],
     });
     render(<NotesPage />);
 
@@ -79,6 +81,7 @@ describe('NotesPage（characterId 連携）', () => {
       characterId: 'hiyori',
       isCharacterRestored: false,
       setCharacterId: jest.fn(),
+      availableCharacterIds: ['hiyori', 'ageha'],
     });
     render(<NotesPage />);
     await act(async () => {});
@@ -90,6 +93,7 @@ describe('NotesPage（characterId 連携）', () => {
       characterId: 'ageha',
       isCharacterRestored: true,
       setCharacterId: jest.fn(),
+      availableCharacterIds: ['hiyori', 'ageha'],
     });
     render(<NotesPage />);
 
@@ -151,6 +155,7 @@ describe('NotesPage レースコンディション対策', () => {
       characterId: 'hiyori',
       isCharacterRestored: true,
       setCharacterId: jest.fn(),
+      availableCharacterIds: ['hiyori', 'ageha'],
     });
     const { rerender } = render(<NotesPage />);
 
@@ -159,6 +164,7 @@ describe('NotesPage レースコンディション対策', () => {
       characterId: 'ageha',
       isCharacterRestored: true,
       setCharacterId: jest.fn(),
+      availableCharacterIds: ['hiyori', 'ageha'],
     });
     rerender(<NotesPage />);
 

@@ -55,6 +55,7 @@ beforeEach(() => {
     characterId: 'hiyori',
     isCharacterRestored: true,
     setCharacterId: jest.fn(),
+    availableCharacterIds: ['hiyori', 'ageha'],
   });
   // デフォルトのモック実装（loaded/loading 表示）に戻す
   mockMemoryList.mockImplementation(({ loading }) => (
@@ -68,6 +69,7 @@ describe('MemoryPage（characterId 連携）', () => {
       characterId: 'hiyori',
       isCharacterRestored: true,
       setCharacterId: jest.fn(),
+      availableCharacterIds: ['hiyori', 'ageha'],
     });
     render(<MemoryPage />);
 
@@ -81,6 +83,7 @@ describe('MemoryPage（characterId 連携）', () => {
       characterId: 'hiyori',
       isCharacterRestored: false,
       setCharacterId: jest.fn(),
+      availableCharacterIds: ['hiyori', 'ageha'],
     });
     render(<MemoryPage />);
     await act(async () => {});
@@ -92,6 +95,7 @@ describe('MemoryPage（characterId 連携）', () => {
       characterId: 'ageha',
       isCharacterRestored: true,
       setCharacterId: jest.fn(),
+      availableCharacterIds: ['hiyori', 'ageha'],
     });
     render(<MemoryPage />);
 
@@ -262,6 +266,7 @@ describe('MemoryPage レースコンディション対策', () => {
       characterId: 'hiyori',
       isCharacterRestored: true,
       setCharacterId: jest.fn(),
+      availableCharacterIds: ['hiyori', 'ageha'],
     });
     const { rerender } = render(<MemoryPage />);
 
@@ -270,6 +275,7 @@ describe('MemoryPage レースコンディション対策', () => {
       characterId: 'ageha',
       isCharacterRestored: true,
       setCharacterId: jest.fn(),
+      availableCharacterIds: ['hiyori', 'ageha'],
     });
     rerender(<MemoryPage />);
 

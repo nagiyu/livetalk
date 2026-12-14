@@ -4,6 +4,7 @@ import type {
   CharacterDisplay,
   CharacterRenderProfile,
 } from './types';
+import { hasPermission } from '@nagiyu/common';
 import { LIVETALK_LICENSE_TEXT } from '../legal/terms-data';
 
 export type {
@@ -31,6 +32,12 @@ export const DEFAULT_CLIENT_CHARACTER_ID = 'hiyori';
  */
 export const AGEHA_LICENSE_TEXT =
   'イラスト：OpenAI gpt-image による AI 生成 / 音声：OpenAI の音声生成モデルによる AI 生成音声（人間の音声ではありません）';
+
+/**
+ * 通話で話す試作のキャラクター ID。
+ * core の `agehaLive.id` と一致させる（registry のテストで担保する）。
+ */
+export const AGEHA_LIVE_CHARACTER_ID = 'ageha-live';
 
 /**
  * クライアントプロファイルのエラーメッセージ定数。
@@ -84,6 +91,28 @@ const PROFILES: Record<string, CharacterClientProfile> = {
     model: { engine: '一枚絵', name: '早瀬アゲハ' },
     voice: { engine: 'OpenAI', name: 'marin' },
   },
+  [AGEHA_LIVE_CHARACTER_ID]: {
+    display: {
+      displayName: '早瀬アゲハ (通話の試作)',
+      shortName: 'アゲハ (通話)',
+    },
+    // 見た目はアゲハのパーツ画像をそのまま使う
+    render: {
+      renderer: 'sprite',
+      sprite: {
+        base: '/assets/characters/ageha/sprite/base.png',
+        eyeOpen: '/assets/characters/ageha/sprite/eye-open.png',
+        eyeClosed: '/assets/characters/ageha/sprite/eye-closed.png',
+        mouthOpen: '/assets/characters/ageha/sprite/mouth-open.png',
+        mouthClosed: '/assets/characters/ageha/sprite/mouth-closed.png',
+      },
+    },
+    licenseText: AGEHA_LICENSE_TEXT,
+    description: '通話で話す試作のキャラ。管理者だけに見える。',
+    model: { engine: '一枚絵', name: '早瀬アゲハ' },
+    voice: { engine: 'OpenAI GPT-Live', name: 'harema' },
+    adminOnly: true,
+  },
 };
 
 /**
@@ -92,6 +121,24 @@ const PROFILES: Record<string, CharacterClientProfile> = {
  */
 export function hasCharacterProfile(id: string): boolean {
   return Object.prototype.hasOwnProperty.call(PROFILES, id);
+}
+
+/**
+ * 利用者がそのキャラクターを使えるかを返す。キャラクターの出し分けはすべてこの関数で決める。
+ *
+ * 未登録の id は false。`adminOnly` のキャラは `livetalk:admin` を持つ利用者だけが使える。
+ * 画面（一覧・選択・URL / 保存値の復元）と API の両方がこれを通る。
+ */
+export function canUseCharacter(roles: string[], id: string): boolean {
+  if (!hasCharacterProfile(id)) return false;
+  return PROFILES[id].adminOnly !== true || hasPermission(roles, 'livetalk:admin');
+}
+
+/**
+ * 利用者が使えるキャラクター ID の一覧を返す。
+ */
+export function getAvailableProfileIds(roles: string[]): string[] {
+  return getRegisteredProfileIds().filter((id) => canUseCharacter(roles, id));
 }
 
 /**
