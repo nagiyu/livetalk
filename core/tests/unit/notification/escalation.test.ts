@@ -514,3 +514,123 @@ describe('detectCriticalTopic - 送り済みの除外', () => {
     expect(result.isCritical).toBe(true);
   });
 });
+
+// ---------------------------------------------------------------------------
+// 判定結果の使い回し
+// ---------------------------------------------------------------------------
+
+describe('detectCriticalTopic - 判定結果の使い回し', () => {
+  const TODAY = '2026-06-07';
+
+  it('同じ日に判定済みなら LLM を呼ばず、保存済みの eventDate を使う', async () => {
+    const llmClient = makeLlmClient(null);
+    const saveJudgment = jest.fn().mockResolvedValue(undefined);
+    const fact = makeWebFact({
+      escalationJudgedOn: TODAY,
+      escalationEventDate: NEAR_FUTURE_DATE,
+    });
+
+    const result = await detectCriticalTopic(
+      makeInput({ candidates: [makeCandidate({}, [fact])], llmClient, saveJudgment })
+    );
+
+    expect(llmClient.chatStructured).not.toHaveBeenCalled();
+    expect(saveJudgment).not.toHaveBeenCalled();
+    expect(result).toEqual({
+      isCritical: true,
+      topicId: 't1',
+      factId: 'f1',
+      eventDate: NEAR_FUTURE_DATE,
+    });
+  });
+
+  it('同じ日に日付なし (null) と判定済みなら LLM を呼ばず非 critical', async () => {
+    const llmClient = makeLlmClient(NEAR_FUTURE_DATE);
+    const fact = makeWebFact({ escalationJudgedOn: TODAY, escalationEventDate: null });
+
+    const result = await detectCriticalTopic(
+      makeInput({ candidates: [makeCandidate({}, [fact])], llmClient })
+    );
+
+    expect(llmClient.chatStructured).not.toHaveBeenCalled();
+    expect(result.isCritical).toBe(false);
+  });
+
+  it('保存済みの eventDate も isUrgent と送り済みの判定を受ける', async () => {
+    const llmClient = makeLlmClient(null);
+    const fact = makeWebFact({ escalationJudgedOn: TODAY, escalationEventDate: FAR_FUTURE_DATE });
+    const far = await detectCriticalTopic(
+      makeInput({ candidates: [makeCandidate({}, [fact])], llmClient })
+    );
+    expect(far.isCritical).toBe(false);
+
+    const near = makeWebFact({ escalationJudgedOn: TODAY, escalationEventDate: NEAR_FUTURE_DATE });
+    const sent = await detectCriticalTopic(
+      makeInput({
+        candidates: [makeCandidate({}, [near])],
+        llmClient,
+        sentCriticals: [{ topicId: 't1', eventDate: NEAR_FUTURE_DATE }],
+      })
+    );
+    expect(sent.isCritical).toBe(false);
+    expect(llmClient.chatStructured).not.toHaveBeenCalled();
+  });
+
+  it('判定した日が今日でなければ LLM を呼び、結果を保存する', async () => {
+    const llmClient = makeLlmClient(NEAR_FUTURE_DATE);
+    const saveJudgment = jest.fn().mockResolvedValue(undefined);
+    const fact = makeWebFact({
+      escalationJudgedOn: '2026-06-06',
+      escalationEventDate: null,
+    });
+
+    const result = await detectCriticalTopic(
+      makeInput({ candidates: [makeCandidate({}, [fact])], llmClient, saveJudgment })
+    );
+
+    expect(llmClient.chatStructured).toHaveBeenCalledTimes(1);
+    expect(saveJudgment).toHaveBeenCalledWith(fact, TODAY, NEAR_FUTURE_DATE);
+    expect(result.isCritical).toBe(true);
+  });
+
+  it('未判定の fact は LLM を呼び、日付なしの結果は null で保存する', async () => {
+    const saveJudgment = jest.fn().mockResolvedValue(undefined);
+    const fact = makeWebFact();
+
+    await detectCriticalTopic(
+      makeInput({
+        candidates: [makeCandidate({}, [fact])],
+        llmClient: makeLlmClient(null),
+        saveJudgment,
+      })
+    );
+
+    expect(saveJudgment).toHaveBeenCalledWith(fact, TODAY, null);
+  });
+
+  it('保存に失敗しても判定結果を返す', async () => {
+    const saveJudgment = jest.fn().mockRejectedValue(new Error('書き込み失敗'));
+
+    const result = await detectCriticalTopic(makeInput({ saveJudgment }));
+
+    expect(saveJudgment).toHaveBeenCalledTimes(1);
+    expect(result.isCritical).toBe(true);
+    expect(result.eventDate).toBe(NEAR_FUTURE_DATE);
+  });
+
+  it('LLM が失敗したときは保存しない', async () => {
+    const saveJudgment = jest.fn().mockResolvedValue(undefined);
+    const llmClient = makeLlmClient(null);
+    (llmClient.chatStructured as jest.Mock).mockRejectedValue(new Error('LLM 失敗'));
+
+    const result = await detectCriticalTopic(makeInput({ llmClient, saveJudgment }));
+
+    expect(saveJudgment).not.toHaveBeenCalled();
+    expect(result.isCritical).toBe(false);
+  });
+
+  it('saveJudgment 未指定でも従来どおり判定できる', async () => {
+    const result = await detectCriticalTopic(makeInput());
+    expect(result.isCritical).toBe(true);
+  });
+});

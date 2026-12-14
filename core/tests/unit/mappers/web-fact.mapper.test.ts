@@ -74,6 +74,62 @@ describe('WebFactMapper', () => {
     });
   });
 
+  describe('重要通知の判定結果', () => {
+    it('判定結果がなければ属性を付けない', () => {
+      const item = mapper.toItem(buildEntity());
+      expect(item).not.toHaveProperty('EscalationJudgedOn');
+      expect(item).not.toHaveProperty('EscalationEventDate');
+    });
+
+    it('判定結果があれば判定した日と予定の日付を保存する', () => {
+      const item = mapper.toItem(
+        buildEntity({ escalationJudgedOn: '2026-06-07', escalationEventDate: '2026-06-12' })
+      );
+      expect(item).toEqual(
+        buildItem({ EscalationJudgedOn: '2026-06-07', EscalationEventDate: '2026-06-12' })
+      );
+    });
+
+    it('日付なし (null) の判定は空文字で保存し、null として読み戻す', () => {
+      const item = mapper.toItem(
+        buildEntity({ escalationJudgedOn: '2026-06-07', escalationEventDate: null })
+      );
+      expect(item).toEqual(
+        buildItem({ EscalationJudgedOn: '2026-06-07', EscalationEventDate: '' })
+      );
+      expect(mapper.toEntity(item)).toEqual(
+        buildEntity({ escalationJudgedOn: '2026-06-07', escalationEventDate: null })
+      );
+    });
+
+    it('旧データ (判定結果なし) は両方 undefined で読む', () => {
+      const entity = mapper.toEntity(buildItem());
+      expect(entity.escalationJudgedOn).toBeUndefined();
+      expect(entity.escalationEventDate).toBeUndefined();
+    });
+
+    it('判定した日だけある item は日付なしとして読む', () => {
+      expect(mapper.toEntity(buildItem({ EscalationJudgedOn: '2026-06-07' }))).toEqual(
+        buildEntity({ escalationJudgedOn: '2026-06-07', escalationEventDate: null })
+      );
+    });
+
+    it('更新では日付なし (null) を削除にせず空文字にする', () => {
+      expect(
+        mapper.toUpdateAttributes({ escalationJudgedOn: '2026-06-07', escalationEventDate: null })
+      ).toEqual({ EscalationJudgedOn: '2026-06-07', EscalationEventDate: '' });
+    });
+
+    it('更新では予定の日付をそのまま書き、指定しなければ触らない', () => {
+      expect(mapper.toUpdateAttributes({ escalationEventDate: '2026-06-12' })).toEqual({
+        EscalationEventDate: '2026-06-12',
+      });
+      const attributes = mapper.toUpdateAttributes({ text: '更新' });
+      expect(attributes.EscalationJudgedOn).toBeUndefined();
+      expect(attributes.EscalationEventDate).toBeUndefined();
+    });
+  });
+
   describe('toUpdateAttributes', () => {
     it('nextReview を変えるときは NextReview だけを更新する', () => {
       expect(mapper.toUpdateAttributes({ nextReview: TIMESTAMP + 9 })).toEqual({

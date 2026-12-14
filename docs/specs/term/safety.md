@@ -5,7 +5,7 @@ sources:
   - core/src/safety/moderation.ts
   - core/src/entities/safety-event.entity.ts
   - core/src/usecases/chat-usecase.ts
-sources_hash: b1f66172eb8b310d0ca3c3c18c0d0063361b93e89a437e67502fbcea566db7c6
+sources_hash: 55ad06caad643a0e0e0abb8ce2717b2f838f1ae1e11c9c03dc2dc1dc6adeb9b1
 ---
 
 # セーフティ
