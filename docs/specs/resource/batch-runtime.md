@@ -3,7 +3,8 @@ sources:
   - infra/lib/batch-stack.ts
   - infra/bin/app.ts
   - infra/lib/batch-ecr-stack.ts
-sources_hash: 4156a0d7563c2c0214a4e3d64e8964a905fd0ccaa75eb9054d79eed7bfd77a66
+  - batch/src/lib/secrets.ts
+sources_hash: c94347436bda557517b333c59f81eb12e3545c1524eb272cfd6e9957c901c3e5
 ---
 
 # バッチの実行環境
@@ -72,11 +73,12 @@ EventBridge のルールのターゲットと、Lambda の関数のどちらに�
 | `TZ` | プロセスのタイムゾーン | 4 つ | `Asia/Tokyo` |
 | `ERROR_EVENTS_TABLE_NAME` | エラー履歴の書き込み先 | 4 つ | `nagiyu-error-events-{env}`。共通部品が設定する |
 | `AUTH_USERS_TABLE_NAME` | 区分を決めるために読む [Auth のユーザーテーブル](https://github.com/nagiyu/nagiyu-platform/blob/develop/docs/services/auth/specs/data/users.md)の名前 | 取得 | `nagiyu-auth-users-{env}` |
-| `OPENAI_API_KEY` | OpenAI の API キー | 通知・集約・取得 | [シークレット](./secrets.md)。デプロイ時に Secrets Manager から取り出して渡す |
-| `VAPID_PUBLIC_KEY`、`VAPID_PRIVATE_KEY` | Web Push の署名キー | 通知 | [シークレット](./secrets.md)。デプロイ時に取り出して渡す |
+| `OPENAI_API_KEY_SECRET_NAME` | OpenAI の API キーを持つ[シークレット](./secrets.md)の名前 | 通知・集約・取得 | `/nagiyu/livetalk/{env}/openai/api-key` |
+| `VAPID_SECRET_NAME` | Web Push の VAPID 鍵を持つ[シークレット](./secrets.md)の名前 | 通知 | `nagiyu-livetalk-vapid-{env}` |
 
-- 活動時間学習は、OpenAI の API キーも VAPID キーも持たない
-- 実行中の Lambda は Secrets Manager を読まない。値を変えたときの反映は[シークレット](./secrets.md)にある
+- シークレットの値は、環境変数に入れない。各関数が実行のたびに、名前のシークレットを Secrets Manager から読む。読んだ値は、実行をまたいで持たない
+- シークレットを読めないとき (名前の環境変数が無い、値が空、VAPID の JSON に `publicKey` か `privateKey` が無い) は、関数が例外で終わる
+- 活動時間学習は、どのシークレットも読まない。値を変えたときの反映は[シークレット](./secrets.md)にある
 
 ## 権限
 
@@ -86,13 +88,17 @@ EventBridge のルールのターゲットと、Lambda の関数のどちらに�
 | 4 つとも | [テーブル](../data/main-table.md)とそのインデックス | 読み書き (`grantReadWriteData`) |
 | 4 つとも | 自分のバッチの DLQ | メッセージの送信 |
 | 取得 | [Auth のユーザーテーブル](https://github.com/nagiyu/nagiyu-platform/blob/develop/docs/services/auth/specs/data/users.md) | `dynamodb:GetItem` だけ |
+| 通知・集約・取得 | OpenAI API キーの[シークレット](./secrets.md) | 読み取り (`grantRead`。`secretsmanager:GetSecretValue` を含む) |
+| 通知 | VAPID の[シークレット](./secrets.md) | 読み取り (`grantRead`) |
 | 4 つとも | [エラーイベントのテーブル](https://github.com/nagiyu/nagiyu-platform/blob/develop/docs/platform/specs/data/error-events.md) | `dynamodb:PutItem` (共通部品の既定) |
 
 - ロールは、バッチごとに別々に作る。同じ権限だが、DLQ は自分のキューにだけ送れる。取得だけが Auth のユーザーテーブルを読める
-- どのロールも Secrets Manager を読まない。OpenAI API キーと VAPID キーは、デプロイのときに環境変数として渡す
+- シークレットを読めるのは、使う関数のロールだけにする。活動時間学習のロールは、どのシークレットも読めない
 - テーブルのインデックスを読む権限の付け方は、[テーブル](../data/main-table.md)の「手順」にある
 
 ## 理由
 
 - バッチは 4 つの独立した Lambda にする。障害の切り分けと、権限を最小にするため、DLQ と実行ロールも別々に持つ。1 つのバッチが失敗しても、ほかのバッチの DLQ や権限に影響しない
+- シークレットの値を環境変数に入れず、実行のときに読む。Lambda の環境変数には、ECS の `secrets` のように Secrets Manager を参照する仕組みが無い。値を入れると、CloudFormation のテンプレートと Lambda の設定に平文で残り、Secrets Manager の権限を持たない主体でも `cloudformation:GetTemplate` や `lambda:GetFunctionConfiguration` で読めてしまう
+- 読んだ値を実行をまたいで持たない。バッチは毎時か毎週しか動かず、読む回数は少ない。持たなければ、シークレットの値を変えたとき、再デプロイせずに次の実行から効く
 - 時刻と日付の判定を `TZ` に頼らない。判定はコードが日本時間を明示して求める。実行環境のタイムゾーンに依存しないためである。`TZ=Asia/Tokyo` は 4 つの関数と Web に入れているが、判定の正しさはこの設定に頼らない

@@ -7,7 +7,7 @@ sources:
   - core/src/lifecycle/histogram.ts
   - core/src/lifecycle/adaptation.ts
   - core/src/repositories/dynamodb-lifecycle.repository.ts
-sources_hash: 2d12fd15fc299f5533e195b07c423d3e282c8540ecd0c7160d2f0912149ffaa2
+sources_hash: d6a39f2cfd3042b8672ee94373cf9460be7379b62b8b3c454ba616535498a861
 ---
 
 # 活動時間学習バッチ (learn-user-activity)

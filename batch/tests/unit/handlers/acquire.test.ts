@@ -27,6 +27,11 @@ jest.mock('@nagiyu/livetalk-core', () => ({
   defaultUlidFactory: jest.fn(),
 }));
 
+const mockGetOpenAiApiKey = jest.fn();
+jest.mock('../../../src/lib/secrets.js', () => ({
+  getOpenAiApiKey: (...args: unknown[]) => mockGetOpenAiApiKey(...args),
+}));
+
 const mockAcquireAll = jest.fn();
 jest.mock('../../../src/usecases/acquire.usecase.js', () => ({
   acquireAllUsers: (...args: unknown[]) => mockAcquireAll(...args),
@@ -55,6 +60,7 @@ describe('acquire handler', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    mockGetOpenAiApiKey.mockResolvedValue('sk-test');
     process.env.USE_IN_MEMORY_DB = 'true';
     process.env.ERROR_EVENTS_TABLE_NAME = 'test-error-events';
     process.env.AUTH_USERS_TABLE_NAME = 'nagiyu-auth-users-dev';

@@ -22,6 +22,11 @@ jest.mock('@nagiyu/livetalk-core', () => ({
   defaultUlidFactory: jest.fn(),
 }));
 
+const mockGetOpenAiApiKey = jest.fn();
+jest.mock('../../../src/lib/secrets.js', () => ({
+  getOpenAiApiKey: (...args: unknown[]) => mockGetOpenAiApiKey(...args),
+}));
+
 const mockConsolidateAll = jest.fn();
 jest.mock('../../../src/usecases/consolidate-conversations.usecase.js', () => ({
   consolidateAllConversations: (...args: unknown[]) => mockConsolidateAll(...args),
@@ -48,6 +53,7 @@ function getReportedEvents() {
 describe('consolidate-conversations handler', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockGetOpenAiApiKey.mockResolvedValue('sk-test');
     process.env.USE_IN_MEMORY_DB = 'true';
     process.env.ERROR_EVENTS_TABLE_NAME = 'test-error-events';
     resetErrorEventWriter();

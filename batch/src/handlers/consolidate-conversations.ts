@@ -19,6 +19,7 @@ import {
   OpenAIEmbeddingClient,
 } from '@nagiyu/livetalk-core';
 import { consolidateAllConversations } from '../usecases/consolidate-conversations.usecase.js';
+import { getOpenAiApiKey } from '../lib/secrets.js';
 
 const SERVICE_ID = 'livetalk';
 
@@ -31,7 +32,7 @@ export const handler = createScheduledHandler<ScheduledEvent, HandlerResponse>(
   async (event) => {
     const docClient = getDynamoDBDocumentClient();
     const tableName = getTableName();
-    const apiKey = process.env.OPENAI_API_KEY ?? '';
+    const apiKey = await getOpenAiApiKey();
 
     const topicRepo = createTopicRepository(docClient, tableName);
     const messageRepo = createMessageRepository(docClient, tableName);
