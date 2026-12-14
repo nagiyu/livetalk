@@ -31,7 +31,7 @@ sources:
   - web/src/lib/pwa/standalone.ts
   - web/src/lib/pwa/messages.ts
   - web/src/lib/account/useAccountDeletion.ts
-sources_hash: 059749f0c975cf8c8063f745c04c2fd41a85639b5ad517f6941360aa28ae80c1
+sources_hash: bcc1301f5db7d41f9e35358392e333fd84640a4a6c7b7c97192f1760d0dc3b72
 ---
 
 # ホーム画面 (チャット)

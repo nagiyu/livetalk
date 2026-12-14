@@ -39,6 +39,7 @@ import {
   resolveNotifyMessageSinceMs,
   NOTIFY_SESSION_GAP_MINUTES,
 } from '@nagiyu/livetalk-core';
+import { hasValidConsent } from './consent.js';
 
 export interface NotifyAllUsersParams {
   profileRepo: ProfileRepository;
@@ -61,10 +62,12 @@ export interface NotifyAllUsersResult {
 }
 
 /**
- * 全アクティブユーザーへのプッシュ通知を送信する。
+ * 同意が有効な全アクティブユーザーへのプッシュ通知を送信する。
  *
  * ProfileRepository（GSI1）でユーザーを列挙し、
- * 各ユーザーについて全キャラクターの通知判定を行う。
+ * 利用規約・プライバシーポリシーへの同意が現行の版で有効な各ユーザーについて、
+ * 全キャラクターの通知判定を行う。同意が有効でないユーザーは skippedUsers に数えて処理しない。
+ * 同意の確認（プロフィールの読み取り）に失敗したユーザーは、通さずに失敗として数える。
  */
 export async function notifyAllUsers(params: NotifyAllUsersParams): Promise<NotifyAllUsersResult> {
   const {
@@ -94,6 +97,14 @@ export async function notifyAllUsers(params: NotifyAllUsersParams): Promise<Noti
 
   for (const userId of userIds) {
     try {
+      // 同意は規約上のゲートなので、Push 購読の確認より前に判定する。読み取りに失敗したら外側の catch で失敗として数える
+      const profile = await profileRepo.getById({ userId });
+      if (!hasValidConsent(profile)) {
+        logger.info('[notifyAllUsers] 同意が有効でない利用者をスキップ', { userId });
+        result.skippedUsers++;
+        continue;
+      }
+
       const notified = await processUser({
         userId,
         lifecycleRepo,
