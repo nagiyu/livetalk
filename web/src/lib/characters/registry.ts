@@ -1,7 +1,8 @@
-import { hiyori, ageha, DEFAULT_CHARACTER_ID } from '@nagiyu/livetalk-core';
+import { hiyori, ageha, agehaLive, DEFAULT_CHARACTER_ID } from '@nagiyu/livetalk-core';
 import type { CharacterDefinition } from '@nagiyu/livetalk-core';
 import {
   getCharacterRenderProfile,
+  canUseCharacter,
   hasCharacterProfile,
   type CharacterRenderProfile,
 } from './client-profiles';
@@ -31,6 +32,7 @@ export interface CharacterEntry {
 const DEFINITIONS: Record<string, CharacterDefinition> = {
   [hiyori.id]: hiyori,
   [ageha.id]: ageha,
+  [agehaLive.id]: agehaLive,
 };
 
 /**
@@ -42,6 +44,14 @@ export function hasCharacter(characterId: string): boolean {
     Object.prototype.hasOwnProperty.call(DEFINITIONS, characterId) &&
     hasCharacterProfile(characterId)
   );
+}
+
+/**
+ * 登録済みで、かつ利用者が使えるキャラクターか判定する。
+ * `characterId` を受け取る API は、未登録の id と同じ扱いにするためこれで判定する。
+ */
+export function hasCharacterFor(roles: string[], characterId: string): boolean {
+  return hasCharacter(characterId) && canUseCharacter(roles, characterId);
 }
 
 /**

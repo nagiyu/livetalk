@@ -9,7 +9,7 @@ import {
 } from '@nagiyu/livetalk-core';
 import { getSession } from '@/lib/server/session';
 import { errorReporter, withApiErrorReporting } from '@/lib/server/api-error-reporting';
-import { hasCharacter } from '@/lib/characters/registry';
+import { hasCharacterFor } from '@/lib/characters/registry';
 
 /**
  * GET /api/lifecycle
@@ -34,7 +34,10 @@ export const GET = withApiErrorReporting(
     const userId = session.user.id;
     const url = new URL(request.url);
     const queriedId = url.searchParams.get('characterId');
-    const characterId = queriedId && hasCharacter(queriedId) ? queriedId : DEFAULT_CHARACTER_ID;
+    const characterId =
+      queriedId && hasCharacterFor(session.user.roles, queriedId)
+        ? queriedId
+        : DEFAULT_CHARACTER_ID;
 
     try {
       const lifecycle = await createLifecycleRepository().get({

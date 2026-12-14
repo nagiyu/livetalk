@@ -9,6 +9,7 @@ import LiveTalkHeader from '@/components/LiveTalkHeader';
 import { CharacterProvider } from '@/lib/characters/CharacterContext';
 import '@nagiyu/ui/tokens.css';
 import '@nagiyu/ui/base.css';
+import { getSession } from '@/lib/server/session';
 import { liveTalkTermsSections } from '@/lib/legal/terms-data';
 import { liveTalkPrivacySections } from '@/lib/legal/privacy-data';
 
@@ -32,7 +33,7 @@ export const viewport: Viewport = {
   themeColor: '#1976d2',
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const version = process.env.APP_VERSION || '0.1.0';
 
   // NEXT_PUBLIC_AUTH_URL はサーバーのランタイム env から解決する。
@@ -40,6 +41,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   // サーバーで解決して prop として渡す（page.tsx の HomePageClient と同方式）。
   // これにより ECS タスク定義のランタイム env が正しくサインアウト URL に反映される。
   const authUrl = process.env.NEXT_PUBLIC_AUTH_URL ?? '';
+
+  // 管理者だけに見せるキャラの出し分けに使う。未ログインは空のロールとして扱う
+  const session = await getSession();
+  const roles = session?.user.roles ?? [];
 
   return (
     <html lang="ja">
@@ -61,7 +66,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           LiveTalkHeader は useSession を使うため、SessionProvider の内側にある必要がある。
           layout.tsx は server component のまま維持する。
         */}
-        <CharacterProvider>
+        <CharacterProvider roles={roles}>
           <SessionProviderWrapper>
             <ServiceLayout
               headerSlot={<LiveTalkHeader authUrl={authUrl} />}

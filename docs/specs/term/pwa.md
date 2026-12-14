@@ -10,7 +10,7 @@ sources:
   - web/src/lib/pwa/messages.ts
   - web/src/lib/home/useOnboarding.ts
   - web/src/components/NotificationPermission.tsx
-sources_hash: bcdd7bdc39e835d515fa3ced8b8d6f6cc049e8eb69ba4874ef292a5fda91e9e1
+sources_hash: 79e3d26df0e3e4920733e7c3b488baa50221c57d86f48922cc3953f147d06d6b
 ---
 
 # PWA

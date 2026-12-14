@@ -14,13 +14,15 @@ import { DEFAULT_CLIENT_CHARACTER_ID } from '@/lib/characters/client-profiles';
 
 /** useCharacter の結果を描画するテスト用コンポーネント */
 function TestConsumer() {
-  const { characterId, setCharacterId } = useCharacter();
+  const { characterId, setCharacterId, availableCharacterIds } = useCharacter();
   return (
     <div>
+      <span data-testid="available">{availableCharacterIds.join(',')}</span>
       <span data-testid="character-id">{characterId}</span>
       <button onClick={() => setCharacterId('hiyori')}>hiyoriにする</button>
       <button onClick={() => setCharacterId('ageha')}>agehaにする</button>
       <button onClick={() => setCharacterId('unknown_id')}>未登録にする</button>
+      <button onClick={() => setCharacterId('ageha-live')}>通話の試作にする</button>
     </div>
   );
 }
@@ -203,6 +205,80 @@ describe('CharacterProvider と useCharacter', () => {
   describe('CHARACTER_STORAGE_KEY 定数', () => {
     it('CHARACTER_STORAGE_KEY が定義されている', () => {
       expect(CHARACTER_STORAGE_KEY).toBe('livetalk:selectedCharacterId');
+    });
+  });
+});
+
+describe('管理者だけのキャラクターの出し分け', () => {
+  const ADMIN = ['livetalk-admin'];
+
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  it('管理者でなければ選べるキャラに含まれない', () => {
+    render(
+      <CharacterProvider roles={[]}>
+        <TestConsumer />
+      </CharacterProvider>
+    );
+    expect(screen.getByTestId('available').textContent).toBe('hiyori,ageha');
+  });
+
+  it('管理者なら選べるキャラに含まれる', () => {
+    render(
+      <CharacterProvider roles={ADMIN}>
+        <TestConsumer />
+      </CharacterProvider>
+    );
+    expect(screen.getByTestId('available').textContent).toBe('hiyori,ageha,ageha-live');
+  });
+
+  it('管理者でなければ setCharacterId で選べず、保存もされない', async () => {
+    const user = userEvent.setup();
+    render(
+      <CharacterProvider roles={[]}>
+        <TestConsumer />
+      </CharacterProvider>
+    );
+    await user.click(screen.getByRole('button', { name: '通話の試作にする' }));
+    expect(screen.getByTestId('character-id').textContent).toBe(DEFAULT_CLIENT_CHARACTER_ID);
+    expect(localStorage.getItem(CHARACTER_STORAGE_KEY)).toBeNull();
+  });
+
+  it('管理者なら setCharacterId で選べる', async () => {
+    const user = userEvent.setup();
+    render(
+      <CharacterProvider roles={ADMIN}>
+        <TestConsumer />
+      </CharacterProvider>
+    );
+    await user.click(screen.getByRole('button', { name: '通話の試作にする' }));
+    expect(screen.getByTestId('character-id').textContent).toBe('ageha-live');
+  });
+
+  it('管理者でなければ、保存値に残っていても既定のキャラのままになる', async () => {
+    localStorage.setItem(CHARACTER_STORAGE_KEY, 'ageha-live');
+    render(
+      <CharacterProvider roles={[]}>
+        <TestConsumer />
+      </CharacterProvider>
+    );
+    // 復元の effect が走り終わっても読み替わらない
+    await waitFor(() => {
+      expect(screen.getByTestId('character-id').textContent).toBe(DEFAULT_CLIENT_CHARACTER_ID);
+    });
+  });
+
+  it('管理者なら、保存値の管理者だけのキャラが復元される', async () => {
+    localStorage.setItem(CHARACTER_STORAGE_KEY, 'ageha-live');
+    render(
+      <CharacterProvider roles={ADMIN}>
+        <TestConsumer />
+      </CharacterProvider>
+    );
+    await waitFor(() => {
+      expect(screen.getByTestId('character-id').textContent).toBe('ageha-live');
     });
   });
 });
