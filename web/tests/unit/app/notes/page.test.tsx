@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import NotesPage from '@/app/notes/page';
 import { fetchNotes } from '@/lib/notes/api-client';
 import { useCharacter } from '@/lib/characters/CharacterContext';
@@ -15,6 +15,7 @@ jest.mock('@/lib/notes/api-client', () => ({
 jest.mock('@/lib/characters/CharacterContext', () => ({
   useCharacter: jest.fn(() => ({
     characterId: 'hiyori',
+    isCharacterRestored: true,
     setCharacterId: jest.fn(),
   })),
 }));
@@ -50,6 +51,7 @@ beforeEach(() => {
   mockFetchNotes.mockResolvedValue([]);
   mockUseCharacter.mockReturnValue({
     characterId: 'hiyori',
+    isCharacterRestored: true,
     setCharacterId: jest.fn(),
     availableCharacterIds: ['hiyori', 'ageha'],
   });
@@ -63,6 +65,7 @@ describe('NotesPage（characterId 連携）', () => {
   it('マウント時に useCharacter の characterId を fetchNotes に渡す', async () => {
     mockUseCharacter.mockReturnValue({
       characterId: 'hiyori',
+      isCharacterRestored: true,
       setCharacterId: jest.fn(),
       availableCharacterIds: ['hiyori', 'ageha'],
     });
@@ -73,9 +76,22 @@ describe('NotesPage（characterId 連携）', () => {
     });
   });
 
+  it('保存したキャラの復元を終えるまでは取得しない', async () => {
+    mockUseCharacter.mockReturnValue({
+      characterId: 'hiyori',
+      isCharacterRestored: false,
+      setCharacterId: jest.fn(),
+      availableCharacterIds: ['hiyori', 'ageha'],
+    });
+    render(<NotesPage />);
+    await act(async () => {});
+    expect(mockFetchNotes).not.toHaveBeenCalled();
+  });
+
   it('useCharacter が ageha を返す場合、fetchNotes に ageha を渡す', async () => {
     mockUseCharacter.mockReturnValue({
       characterId: 'ageha',
+      isCharacterRestored: true,
       setCharacterId: jest.fn(),
       availableCharacterIds: ['hiyori', 'ageha'],
     });
@@ -137,6 +153,7 @@ describe('NotesPage レースコンディション対策', () => {
     // まず hiyori として描画（1回目の fetch が始まる）
     mockUseCharacter.mockReturnValue({
       characterId: 'hiyori',
+      isCharacterRestored: true,
       setCharacterId: jest.fn(),
       availableCharacterIds: ['hiyori', 'ageha'],
     });
@@ -145,6 +162,7 @@ describe('NotesPage レースコンディション対策', () => {
     // ageha に切り替えて再描画（2回目の fetch が始まる）
     mockUseCharacter.mockReturnValue({
       characterId: 'ageha',
+      isCharacterRestored: true,
       setCharacterId: jest.fn(),
       availableCharacterIds: ['hiyori', 'ageha'],
     });

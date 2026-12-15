@@ -126,4 +126,38 @@ describe('useLifecycle', () => {
       expect(result.current.setLifecycleState).toBe(firstRef);
     });
   });
+
+  describe('取得の条件と古い応答', () => {
+    it('enabled が false の間は取得しない', async () => {
+      global.fetch = jest.fn().mockResolvedValue({
+        ok: true,
+        json: () => Promise.resolve({ state: 'sleeping' }),
+      });
+      renderHook(() => useLifecycle('ageha', false));
+      await act(async () => {});
+      expect(global.fetch).not.toHaveBeenCalled();
+    });
+
+    it('取得の途中でキャラが変わったら、古い応答を反映しない', async () => {
+      let resolveHiyori: (value: unknown) => void = () => {};
+      global.fetch = jest.fn().mockImplementation((url: string) => {
+        if (url === '/api/lifecycle?characterId=hiyori') {
+          return new Promise((resolve) => {
+            resolveHiyori = resolve;
+          });
+        }
+        return Promise.resolve({ ok: true, json: () => Promise.resolve({ state: 'awake' }) });
+      });
+
+      const { result, rerender } = renderHook(({ id }) => useLifecycle(id), {
+        initialProps: { id: 'hiyori' },
+      });
+      rerender({ id: 'ageha' });
+      await act(async () => {
+        resolveHiyori({ ok: true, json: () => Promise.resolve({ state: 'sleeping' }) });
+      });
+
+      expect(result.current.lifecycleState).toBe('awake');
+    });
+  });
 });

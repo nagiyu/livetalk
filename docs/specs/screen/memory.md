@@ -6,7 +6,7 @@ sources:
   - web/src/components/MemoryDeleteDialog.tsx
   - web/src/lib/memory/messages.ts
   - web/src/lib/memory/api-client.ts
-sources_hash: 7c1af2ac176ac2531e83f99ac5de9d3753ad3b69eabe65a04546910324605df4
+sources_hash: c73bcb54b36aff9cb4719dd30b52fbd4622d50fdf2c7634054eb282bcfbd2af7
 ---
 
 # 記憶画面
@@ -20,7 +20,7 @@ sources_hash: 7c1af2ac176ac2531e83f99ac5de9d3753ad3b69eabe65a04546910324605df4
 ## 表示の条件
 
 - ログインしている利用者なら誰でも ([権限とロール](../term/permission.md))
-- 選んでいる[キャラクター](../term/character.md)の記憶だけを出す。キャラクターを切り替えると読み直す
+- 選んでいる[キャラクター](../term/character.md)の記憶だけを出す。選んでいたキャラクターを読み終えてから読み、キャラクターを切り替えると読み直す
 
 ## 表示するもの
 

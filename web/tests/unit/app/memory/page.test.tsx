@@ -17,6 +17,7 @@ jest.mock('@/lib/memory/api-client', () => ({
 jest.mock('@/lib/characters/CharacterContext', () => ({
   useCharacter: jest.fn(() => ({
     characterId: 'hiyori',
+    isCharacterRestored: true,
     setCharacterId: jest.fn(),
   })),
 }));
@@ -52,6 +53,7 @@ beforeEach(() => {
   mockDeleteSelfFact.mockResolvedValue(undefined);
   mockUseCharacter.mockReturnValue({
     characterId: 'hiyori',
+    isCharacterRestored: true,
     setCharacterId: jest.fn(),
     availableCharacterIds: ['hiyori', 'ageha'],
   });
@@ -65,6 +67,7 @@ describe('MemoryPage（characterId 連携）', () => {
   it('マウント時に useCharacter の characterId を fetchSelfFacts に渡す', async () => {
     mockUseCharacter.mockReturnValue({
       characterId: 'hiyori',
+      isCharacterRestored: true,
       setCharacterId: jest.fn(),
       availableCharacterIds: ['hiyori', 'ageha'],
     });
@@ -75,9 +78,22 @@ describe('MemoryPage（characterId 連携）', () => {
     });
   });
 
+  it('保存したキャラの復元を終えるまでは取得しない', async () => {
+    mockUseCharacter.mockReturnValue({
+      characterId: 'hiyori',
+      isCharacterRestored: false,
+      setCharacterId: jest.fn(),
+      availableCharacterIds: ['hiyori', 'ageha'],
+    });
+    render(<MemoryPage />);
+    await act(async () => {});
+    expect(mockFetchSelfFacts).not.toHaveBeenCalled();
+  });
+
   it('useCharacter が ageha を返す場合、fetchSelfFacts に ageha を渡す', async () => {
     mockUseCharacter.mockReturnValue({
       characterId: 'ageha',
+      isCharacterRestored: true,
       setCharacterId: jest.fn(),
       availableCharacterIds: ['hiyori', 'ageha'],
     });
@@ -248,6 +264,7 @@ describe('MemoryPage レースコンディション対策', () => {
     // まず hiyori として描画（1回目の fetch が始まる）
     mockUseCharacter.mockReturnValue({
       characterId: 'hiyori',
+      isCharacterRestored: true,
       setCharacterId: jest.fn(),
       availableCharacterIds: ['hiyori', 'ageha'],
     });
@@ -256,6 +273,7 @@ describe('MemoryPage レースコンディション対策', () => {
     // ageha に切り替えて再描画（2回目の fetch が始まる）
     mockUseCharacter.mockReturnValue({
       characterId: 'ageha',
+      isCharacterRestored: true,
       setCharacterId: jest.fn(),
       availableCharacterIds: ['hiyori', 'ageha'],
     });

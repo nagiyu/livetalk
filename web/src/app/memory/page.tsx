@@ -17,7 +17,7 @@ import { useCharacter } from '@/lib/characters/CharacterContext';
  * 選択中のキャラクターに応じた記憶を表示する（キャラ切替時に再取得）。
  */
 export default function MemoryPage() {
-  const { characterId } = useCharacter();
+  const { characterId, isCharacterRestored } = useCharacter();
   const [items, setItems] = useState<SelfFactListItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -46,9 +46,11 @@ export default function MemoryPage() {
     }
   }, [characterId]);
 
+  // 保存したキャラの復元を待ってから取得する (復元前は既定のキャラになっているため)
   useEffect(() => {
+    if (!isCharacterRestored) return;
     load();
-  }, [load]);
+  }, [load, isCharacterRestored]);
 
   const handleDeleteConfirm = useCallback(async () => {
     if (!deleting) return;

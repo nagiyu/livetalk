@@ -17,7 +17,7 @@ import { useCharacter } from '@/lib/characters/CharacterContext';
  * 選択中のキャラクターに応じたノートを表示する（キャラ切替時に再取得）。
  */
 export default function NotesPage() {
-  const { characterId } = useCharacter();
+  const { characterId, isCharacterRestored } = useCharacter();
   const [notes, setNotes] = useState<NoteListItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -42,9 +42,11 @@ export default function NotesPage() {
     }
   }, [characterId]);
 
+  // 保存したキャラの復元を待ってから取得する (復元前は既定のキャラになっているため)
   useEffect(() => {
+    if (!isCharacterRestored) return;
     load();
-  }, [load, characterId]);
+  }, [load, isCharacterRestored]);
 
   return (
     <Container maxWidth="sm" sx={{ py: 2 }}>

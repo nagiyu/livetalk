@@ -87,9 +87,22 @@ describe('useCharacterQuerySync', () => {
   });
 
   describe('戻り値', () => {
-    it('戻り値は void（undefined）', () => {
+    it('クエリが無くても、マウント後は反映済み (true) を返す', () => {
       const { result } = renderHook(() => useCharacterQuerySync());
-      expect(result.current).toBeUndefined();
+      expect(result.current).toBe(true);
+    });
+
+    it('反映済みになる描画では、クエリのキャラへの切り替えを済ませている', () => {
+      mockSearchParams = new URLSearchParams('character=ageha&from=push');
+      const seen: Array<{ applied: boolean; setCalls: number }> = [];
+      renderHook(() => {
+        const applied = useCharacterQuerySync();
+        seen.push({ applied, setCalls: mockSetCharacterId.mock.calls.length });
+        return applied;
+      });
+      expect(seen[0]).toEqual({ applied: false, setCalls: 0 });
+      expect(seen.some((s) => s.applied)).toBe(true);
+      expect(seen.filter((s) => s.applied).every((s) => s.setCalls >= 1)).toBe(true);
     });
   });
 });

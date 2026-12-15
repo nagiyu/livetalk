@@ -29,6 +29,12 @@ interface CharacterContextValue {
   /** この利用者が選べるキャラクター ID の一覧 */
   availableCharacterIds: string[];
   /**
+   * localStorage に保存した選択キャラの復元を終えたか。
+   * false の間の characterId は、保存したキャラではなく既定のキャラなので、
+   * キャラごとの取得はこれが true になってから行う。
+   */
+  isCharacterRestored: boolean;
+  /**
    * キャラクター ID を更新する。
    * 未登録の id、またはこの利用者が使えない id を渡した場合は状態を変更しない（無視する）。
    */
@@ -43,7 +49,7 @@ const CharacterContext = createContext<CharacterContextValue | null>(null);
  *
  * - 初期値は DEFAULT_CLIENT_CHARACTER_ID（SSR・初回クライアント描画を一致させ
  *   ハイドレーション不一致を避けるため、useState 初期化子では localStorage を読まない）。
- * - マウント後に useEffect で localStorage から保存値を復元する。
+ * - マウント後に useEffect で localStorage から保存値を復元し、isCharacterRestored を true にする。
  * - setCharacterId で有効な id を選択すると localStorage に保存する。
  * - `roles` で使えないキャラ (管理者だけのキャラなど) は、保存値や URL で指定されても
  *   選ばれず、既定のキャラのままになる。
@@ -60,6 +66,7 @@ export function CharacterProvider({
   roles?: string[];
 }) {
   const [characterId, setCharacterIdState] = useState<string>(DEFAULT_CLIENT_CHARACTER_ID);
+  const [isCharacterRestored, setIsCharacterRestored] = useState(false);
 
   // マウント後（クライアントのみ）に localStorage から保存値を復元する。
   // getItem は SSR/未対応環境・例外時に null を返すため、ここでの追加ガードは不要。
@@ -68,6 +75,8 @@ export function CharacterProvider({
     if (stored !== null && canUseCharacter(roles, stored)) {
       setCharacterIdState(stored);
     }
+    // 復元した値と同じ描画で true にし、既定のキャラのまま true になる瞬間を作らない
+    setIsCharacterRestored(true);
     // roles は表示中に変わらない（セッションごとにサーバーから渡される）ため、マウント時だけ見る
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -87,7 +96,12 @@ export function CharacterProvider({
 
   return (
     <CharacterContext.Provider
-      value={{ characterId, setCharacterId, availableCharacterIds: getAvailableProfileIds(roles) }}
+      value={{
+        characterId,
+        isCharacterRestored,
+        setCharacterId,
+        availableCharacterIds: getAvailableProfileIds(roles),
+      }}
     >
       {children}
     </CharacterContext.Provider>
