@@ -56,6 +56,7 @@ npm run capture -- --screen home  # 画面を絞る (繰り返して複数指定
 - 画面と状態は `capture/src/service.ts`、データは `capture/src/livetalk-data.ts` にある。状態を足したら、画面の仕様の「画面の見た目」にも同じ名前で足す
 - サーバーの時計を止め、Web Push の送信先を偽のサーバーに差し替えて撮る (`capture/src/livetalk-capture-preload.cjs`・`capture/src/livetalk-fake-push-server.cjs`)
 - ファイル名は `<画面>-<状態>-<端末>.png` で、画面の名前は `docs/specs/screen/` の文書の名前にそろえる
+- 今の画像は、Claude の実行環境 (サービス用の Setup Script で作った環境) で撮っている。Setup Script が入れた Chromium が、`capture/` の Playwright の版と合わないときは、`CAPTURE_CHROMIUM_PATH` でその Chromium (`/opt/pw-browsers/chromium_headless_shell-<版>/chrome-headless-shell-linux64/chrome-headless-shell`) を指して撮る。ほかのブラウザで撮ると、画面を変えていなくても差分が出る
 - 同じ環境なら同じ画像になるよう、見た目を固定している。ブラウザの版やフォントが違うと、文字の幅が変わって、折り返しの位置がずれることがある。差分が出たら、画面を変えたせいか、環境のせいかを分けてから載せる
 
 ## docs のサイト
