@@ -34,9 +34,9 @@ description: リブトークの探索的テストの、サービスに固有の�
 ## 勘所
 
 - Live2D と sprite の画像は、本番では CloudFront 経由の S3 なので、ローカルでは 404 になる (ひよりは描画されない)。
-- 同意は一度 POST すると保持される。リセットはサーバーの再起動か、`/api/consent` の GET のモック。
+- 同意は一度 POST すると保持される。リセットはサーバーの再起動か、`/api/consent` の GET のモック。利用者が固定なので、ブラウザのコンテキストを作り直しても引き継がれる。`DELETE /api/account` を通すと、同意も消える。
 - チャットは `page.route('**/api/chat')` で NDJSON を返せば、text / sentence (base64 の WAV) / safety / lifecycle / error / done を再現できる。音声つきはアゲハ (`?character=ageha`) で見る。
-- 記憶とノートは `/api/memory` と `/api/notes` の GET / DELETE をモックする。admin は `x-test-user-roles: livetalk-admin` で `/status` が開く。
+- 記憶とノートは `/api/memory` と `/api/notes` の GET / DELETE をモックする。一覧は正規表現 (`/\/api\/memory(\?.*)?$/` など) で当てる。glob の `'**/api/memory'` は、クエリ付きの URL に当たらない。admin は `x-test-user-roles: livetalk-admin` で `/status` が開く。
 - 失敗した chat も、レートリミット (1 分 10 回) を消費する。画面の確認はモックで行う。
 - `DELETE /api/memory/:id` は、OpenAI のキーが無いと 500 になる。削除の画面は `**/api/memory/*` のモックで確かめる。
 - 同意モーダルのチェックボックスは `data-testid` が効かない。`getByRole('checkbox').nth(i)` で取る。
@@ -49,6 +49,11 @@ description: リブトークの探索的テストの、サービスに固有の�
 - AudioContext は `addInitScript` でサブクラスに差し替えてインスタンスを集めると、`suspend()` などを操作できる。音声つきの応答は、自作の短い WAV を base64 にして `sentence` で返せば再生できる。
 - `OPENAI_API_KEY` にダミーを入れると、LLM を呼ばない経路 (存在しない記憶の削除など) を確かめられる。`ERROR_EVENTS_TABLE_NAME` にダミーを入れると、エラーの報告の保存の失敗がサーバーのログに出る。どちらもインメモリの DB では外へ出ない。
 - `/api/push/test` は、購読が 0 件なら外へ送らない。購読を作ると、Push のサービスへ実際に送ってしまうので、購読の登録とテスト通知を組み合わせない。
+- `OPENAI_API_KEY` にダミー、`OPENAI_BASE_URL` に届かない宛先 (`http://127.0.0.1:59999/v1`) を入れると、チャットの実際の経路を外へ出さずに通せる。セーフティのキーワード、レートリミット、ロックの 429 はそのまま確かめられる。通常の発言は、リトライのため約 15 秒かかってから error になる。
+- `page.route` の fulfill では、NDJSON を一度にしか返せない。少しずつ流すときは、`addInitScript` で `window.fetch` を包み、`/api/chat` だけ `ReadableStream` を返す。
+- headless の Chromium では、context に `notifications` の権限を与えても `Notification.permission` が `denied` になる。通知のトグルは、`addInitScript` で `permission` と `requestPermission` を差し替えて見る。
+- ヘッダーのボタンは `header button` の中から選ぶ。名前で `getByRole('button')` を引くと、Next の開発用のボタンに当たることがある。
+- ブラウザのタイムゾーンは UTC になる。日付を日本時間で見るときは、context に `timezoneId: 'Asia/Tokyo'` を付ける。
 - ヘッダーのメニューのリンクは素の `<a>` で、遷移のたびにページを読み直す。キャラなど localStorage の状態は `addInitScript` で入れておく。
 - 利用者の Profile は、`POST /api/consent` (`{"termsAgreed":true,"privacyAgreed":true,"ageVerified":true}`) で作れる。`/api/study-status` のお試しの期間などは、これで確かめられる。
 
