@@ -83,6 +83,16 @@ export async function createScenarioContext(options: Options): Promise<CreatedSc
       if (document.head) apply();
       else document.addEventListener('DOMContentLoaded', apply, { once: true });
     }, FREEZE_CSS);
+    // 通知の許可の既定値は、ブラウザの版で変わる (ヘッドレスの Chromium は 'denied' を返す版がある)。
+    // 版によらず同じ画像にするため、まだ聞いていない状態 ('default') にそろえる。
+    // シナリオが許可の状態を作るときは、後から足す初期化スクリプトで上書きできる
+    await page.addInitScript(() => {
+      if (typeof Notification === 'undefined') return;
+      Object.defineProperty(Notification, 'permission', {
+        get: () => 'default',
+        configurable: true,
+      });
+    });
     currentPage = page;
     return page;
   }
